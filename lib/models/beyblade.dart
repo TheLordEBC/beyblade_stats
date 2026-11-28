@@ -22,10 +22,37 @@ enum BeybladeType {
   }
 }
 
+enum BeybladeLine {
+  bx('BX', 'Basic Line'),
+  ux('UX', 'Unique Line'),
+  cx('CX', 'Custom Line');
+
+  final String code;
+  final String fullName;
+
+  const BeybladeLine(this.code, this.fullName);
+
+  static BeybladeLine fromString(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return BeybladeLine.bx;
+    }
+    final normalized = value.trim().toLowerCase();
+    for (final line in BeybladeLine.values) {
+      if (line.name.toLowerCase() == normalized ||
+          line.code.toLowerCase() == normalized) {
+        return line;
+      }
+    }
+    return BeybladeLine.bx;
+  }
+}
+
 class Beyblade {
   final int? id;
   final String name;
   final BeybladeType type;
+  final BeybladeLine line;
+  final String? imagePath;
   final String blade;
   final String ratchet;
   final String bit;
@@ -34,10 +61,30 @@ class Beyblade {
   final int losses;
   final int draws;
 
+  // Estadísticas de la Lámina (Blade) [0 - 100]
+  final int bladeAttack;
+  final int bladeDefense;
+  final int bladeStamina;
+
+  // Estadísticas del Trinquete (Ratchet)
+  final int ratchetAttack;
+  final int ratchetDefense;
+  final int ratchetStamina;
+  final int ratchetHeight;
+
+  // Estadísticas del Piñón (Bit)
+  final int bitAttack;
+  final int bitDefense;
+  final int bitStamina;
+  final int bitDash;
+  final int bitBurst;
+
   const Beyblade({
     this.id,
     required this.name,
     required this.type,
+    this.line = BeybladeLine.bx,
+    this.imagePath,
     this.blade = '',
     this.ratchet = '',
     this.bit = '',
@@ -45,6 +92,18 @@ class Beyblade {
     this.wins = 0,
     this.losses = 0,
     this.draws = 0,
+    this.bladeAttack = 0,
+    this.bladeDefense = 0,
+    this.bladeStamina = 0,
+    this.ratchetAttack = 0,
+    this.ratchetDefense = 0,
+    this.ratchetStamina = 0,
+    this.ratchetHeight = 0,
+    this.bitAttack = 0,
+    this.bitDefense = 0,
+    this.bitStamina = 0,
+    this.bitDash = 0,
+    this.bitBurst = 0,
   });
 
   int get totalMatches => wins + losses + draws;
@@ -55,11 +114,19 @@ class Beyblade {
     return (wins / total) * 100.0;
   }
 
+  int get totalAttack => bladeAttack + ratchetAttack + bitAttack;
+
+  int get totalDefense => bladeDefense + ratchetDefense + bitDefense;
+
+  int get totalStamina => bladeStamina + ratchetStamina + bitStamina;
+
   Map<String, Object?> toMap() {
     return <String, Object?>{
       if (id != null) 'id': id,
       'name': name,
       'type': type.name,
+      'line': line.code,
+      'image_path': imagePath,
       'blade': blade,
       'ratchet': ratchet,
       'bit': bit,
@@ -67,21 +134,57 @@ class Beyblade {
       'wins': wins,
       'losses': losses,
       'draws': draws,
+      'blade_attack': bladeAttack,
+      'blade_defense': bladeDefense,
+      'blade_stamina': bladeStamina,
+      'ratchet_attack': ratchetAttack,
+      'ratchet_defense': ratchetDefense,
+      'ratchet_stamina': ratchetStamina,
+      'ratchet_height': ratchetHeight,
+      'bit_attack': bitAttack,
+      'bit_defense': bitDefense,
+      'bit_stamina': bitStamina,
+      'bit_dash': bitDash,
+      'bit_burst': bitBurst,
     };
   }
 
+  static int _parseInt(Object? raw, {int fallback = 0}) {
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw) ?? fallback;
+    return fallback;
+  }
+
   factory Beyblade.fromMap(Map<String, Object?> map) {
+    final rawImagePath = map['image_path'] as String?;
     return Beyblade(
       id: map['id'] as int?,
       name: (map['name'] as String?) ?? '',
       type: BeybladeType.fromString((map['type'] as String?) ?? 'balance'),
+      line: BeybladeLine.fromString(map['line'] as String?),
+      imagePath: (rawImagePath != null && rawImagePath.trim().isNotEmpty)
+          ? rawImagePath
+          : null,
       blade: (map['blade'] as String?) ?? '',
       ratchet: (map['ratchet'] as String?) ?? '',
       bit: (map['bit'] as String?) ?? '',
       notes: (map['notes'] as String?) ?? '',
-      wins: (map['wins'] as int?) ?? 0,
-      losses: (map['losses'] as int?) ?? 0,
-      draws: (map['draws'] as int?) ?? 0,
+      wins: _parseInt(map['wins']),
+      losses: _parseInt(map['losses']),
+      draws: _parseInt(map['draws']),
+      bladeAttack: _parseInt(map['blade_attack']),
+      bladeDefense: _parseInt(map['blade_defense']),
+      bladeStamina: _parseInt(map['blade_stamina']),
+      ratchetAttack: _parseInt(map['ratchet_attack']),
+      ratchetDefense: _parseInt(map['ratchet_defense']),
+      ratchetStamina: _parseInt(map['ratchet_stamina']),
+      ratchetHeight: _parseInt(map['ratchet_height']),
+      bitAttack: _parseInt(map['bit_attack']),
+      bitDefense: _parseInt(map['bit_defense']),
+      bitStamina: _parseInt(map['bit_stamina']),
+      bitDash: _parseInt(map['bit_dash']),
+      bitBurst: _parseInt(map['bit_burst']),
     );
   }
 
@@ -89,6 +192,9 @@ class Beyblade {
     int? id,
     String? name,
     BeybladeType? type,
+    BeybladeLine? line,
+    String? imagePath,
+    bool clearImagePath = false,
     String? blade,
     String? ratchet,
     String? bit,
@@ -96,11 +202,25 @@ class Beyblade {
     int? wins,
     int? losses,
     int? draws,
+    int? bladeAttack,
+    int? bladeDefense,
+    int? bladeStamina,
+    int? ratchetAttack,
+    int? ratchetDefense,
+    int? ratchetStamina,
+    int? ratchetHeight,
+    int? bitAttack,
+    int? bitDefense,
+    int? bitStamina,
+    int? bitDash,
+    int? bitBurst,
   }) {
     return Beyblade(
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
+      line: line ?? this.line,
+      imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       blade: blade ?? this.blade,
       ratchet: ratchet ?? this.ratchet,
       bit: bit ?? this.bit,
@@ -108,6 +228,18 @@ class Beyblade {
       wins: wins ?? this.wins,
       losses: losses ?? this.losses,
       draws: draws ?? this.draws,
+      bladeAttack: bladeAttack ?? this.bladeAttack,
+      bladeDefense: bladeDefense ?? this.bladeDefense,
+      bladeStamina: bladeStamina ?? this.bladeStamina,
+      ratchetAttack: ratchetAttack ?? this.ratchetAttack,
+      ratchetDefense: ratchetDefense ?? this.ratchetDefense,
+      ratchetStamina: ratchetStamina ?? this.ratchetStamina,
+      ratchetHeight: ratchetHeight ?? this.ratchetHeight,
+      bitAttack: bitAttack ?? this.bitAttack,
+      bitDefense: bitDefense ?? this.bitDefense,
+      bitStamina: bitStamina ?? this.bitStamina,
+      bitDash: bitDash ?? this.bitDash,
+      bitBurst: bitBurst ?? this.bitBurst,
     );
   }
 
@@ -118,20 +250,36 @@ class Beyblade {
         other.id == id &&
         other.name == name &&
         other.type == type &&
+        other.line == line &&
+        other.imagePath == imagePath &&
         other.blade == blade &&
         other.ratchet == ratchet &&
         other.bit == bit &&
         other.notes == notes &&
         other.wins == wins &&
         other.losses == losses &&
-        other.draws == draws;
+        other.draws == draws &&
+        other.bladeAttack == bladeAttack &&
+        other.bladeDefense == bladeDefense &&
+        other.bladeStamina == bladeStamina &&
+        other.ratchetAttack == ratchetAttack &&
+        other.ratchetDefense == ratchetDefense &&
+        other.ratchetStamina == ratchetStamina &&
+        other.ratchetHeight == ratchetHeight &&
+        other.bitAttack == bitAttack &&
+        other.bitDefense == bitDefense &&
+        other.bitStamina == bitStamina &&
+        other.bitDash == bitDash &&
+        other.bitBurst == bitBurst;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll(<Object?>[
         id,
         name,
         type,
+        line,
+        imagePath,
         blade,
         ratchet,
         bit,
@@ -139,5 +287,17 @@ class Beyblade {
         wins,
         losses,
         draws,
-      );
+        bladeAttack,
+        bladeDefense,
+        bladeStamina,
+        ratchetAttack,
+        ratchetDefense,
+        ratchetStamina,
+        ratchetHeight,
+        bitAttack,
+        bitDefense,
+        bitStamina,
+        bitDash,
+        bitBurst,
+      ]);
 }

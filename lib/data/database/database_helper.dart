@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -32,6 +32,7 @@ class DatabaseHelper {
       fullPath,
       version: _dbVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -41,13 +42,27 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         type TEXT NOT NULL,
+        line TEXT NOT NULL DEFAULT 'BX',
+        image_path TEXT,
         blade TEXT NOT NULL DEFAULT '',
         ratchet TEXT NOT NULL DEFAULT '',
         bit TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         wins INTEGER NOT NULL DEFAULT 0,
         losses INTEGER NOT NULL DEFAULT 0,
-        draws INTEGER NOT NULL DEFAULT 0
+        draws INTEGER NOT NULL DEFAULT 0,
+        blade_attack INTEGER NOT NULL DEFAULT 0,
+        blade_defense INTEGER NOT NULL DEFAULT 0,
+        blade_stamina INTEGER NOT NULL DEFAULT 0,
+        ratchet_attack INTEGER NOT NULL DEFAULT 0,
+        ratchet_defense INTEGER NOT NULL DEFAULT 0,
+        ratchet_stamina INTEGER NOT NULL DEFAULT 0,
+        ratchet_height INTEGER NOT NULL DEFAULT 0,
+        bit_attack INTEGER NOT NULL DEFAULT 0,
+        bit_defense INTEGER NOT NULL DEFAULT 0,
+        bit_stamina INTEGER NOT NULL DEFAULT 0,
+        bit_dash INTEGER NOT NULL DEFAULT 0,
+        bit_burst INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -66,6 +81,42 @@ class DatabaseHelper {
         FOREIGN KEY (beyblade2_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE
       )
     ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      final existingColumnsResult = await db.rawQuery(
+        'PRAGMA table_info($tableBeyblades)',
+      );
+      final existingColumnNames = existingColumnsResult
+          .map((row) => (row['name'] as String?) ?? '')
+          .toSet();
+
+      final migrations = <String, String>{
+        'line': "TEXT NOT NULL DEFAULT 'BX'",
+        'image_path': 'TEXT',
+        'blade_attack': 'INTEGER NOT NULL DEFAULT 0',
+        'blade_defense': 'INTEGER NOT NULL DEFAULT 0',
+        'blade_stamina': 'INTEGER NOT NULL DEFAULT 0',
+        'ratchet_attack': 'INTEGER NOT NULL DEFAULT 0',
+        'ratchet_defense': 'INTEGER NOT NULL DEFAULT 0',
+        'ratchet_stamina': 'INTEGER NOT NULL DEFAULT 0',
+        'ratchet_height': 'INTEGER NOT NULL DEFAULT 0',
+        'bit_attack': 'INTEGER NOT NULL DEFAULT 0',
+        'bit_defense': 'INTEGER NOT NULL DEFAULT 0',
+        'bit_stamina': 'INTEGER NOT NULL DEFAULT 0',
+        'bit_dash': 'INTEGER NOT NULL DEFAULT 0',
+        'bit_burst': 'INTEGER NOT NULL DEFAULT 0',
+      };
+
+      for (final entry in migrations.entries) {
+        if (!existingColumnNames.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE $tableBeyblades ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+    }
   }
 
   Future<int> insertBeyblade(Beyblade beyblade) async {
