@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'ui/screens/garage_screen.dart';
+import 'ui/screens/history_screen.dart';
+import 'ui/screens/stadium_screen.dart';
 import 'ui/theme/app_theme.dart';
 
 void main() {
@@ -51,19 +53,8 @@ class MainNavigationShell extends ConsumerWidget {
 
     const screens = <Widget>[
       GarageScreen(),
-      _PlaceholderSectionScreen(
-        title: 'Estadio de Combate',
-        subtitle:
-            'Marcador rápido (+1 Spin, +2 Over/Burst, +3 Xtreme) próximamente.',
-        icon: Icons.sports_mma_rounded,
-        accentColor: AppTheme.neonOrange,
-      ),
-      _PlaceholderSectionScreen(
-        title: 'Historial de Batallas',
-        subtitle: 'Registro cronológico de combates y estadísticas.',
-        icon: Icons.history_rounded,
-        accentColor: AppTheme.electricBlue,
-      ),
+      StadiumScreen(),
+      HistoryScreen(),
     ];
 
     return Scaffold(
@@ -100,79 +91,6 @@ class MainNavigationShell extends ConsumerWidget {
               label: 'Historial',
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderSectionScreen extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color accentColor;
-
-  const _PlaceholderSectionScreen({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.accentColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppTheme.borderSubtle),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: accentColor,
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 14,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );
