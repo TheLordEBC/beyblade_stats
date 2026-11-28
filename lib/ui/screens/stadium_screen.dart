@@ -11,7 +11,8 @@ import '../theme/app_theme.dart';
 
 enum FinishType {
   spin('Spin Finish', '+1 Spin', 1),
-  overOrBurst('Over / Burst Finish', '+2 Over/Burst', 2),
+  over('Over Finish', '+2 Over', 2),
+  burst('Burst Finish', '+2 Burst', 2),
   xtreme('Xtreme Finish', '+3 Xtreme', 3);
 
   final String fullName;
@@ -32,56 +33,98 @@ class ScoreAction {
 }
 
 class StadiumBattleState {
+  final int playerCount;
   final int? beyblade1Id;
   final int? beyblade2Id;
+  final int? beyblade3Id;
   final int targetPoints;
   final int score1;
   final int score2;
+  final int score3;
   final List<ScoreAction> actionHistory;
   final bool victoryDialogTriggered;
 
   const StadiumBattleState({
+    this.playerCount = 2,
     this.beyblade1Id,
     this.beyblade2Id,
-    this.targetPoints = 4,
+    this.beyblade3Id,
+    this.targetPoints = 5,
     this.score1 = 0,
     this.score2 = 0,
+    this.score3 = 0,
     this.actionHistory = const <ScoreAction>[],
     this.victoryDialogTriggered = false,
   });
 
-  bool get canFight =>
-      beyblade1Id != null &&
-      beyblade2Id != null &&
-      beyblade1Id != beyblade2Id;
+  bool get isThreePlayer => playerCount == 3;
 
-  bool get hasReachedTarget =>
-      canFight && (score1 >= targetPoints || score2 >= targetPoints);
+  bool get canFight {
+    if (beyblade1Id == null || beyblade2Id == null) return false;
+    if (beyblade1Id == beyblade2Id) return false;
+    if (isThreePlayer) {
+      if (beyblade3Id == null) return false;
+      if (beyblade3Id == beyblade1Id || beyblade3Id == beyblade2Id) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool get hasReachedTarget {
+    if (!canFight) return false;
+    if (isThreePlayer) {
+      return score1 >= targetPoints ||
+          score2 >= targetPoints ||
+          score3 >= targetPoints;
+    }
+    return score1 >= targetPoints || score2 >= targetPoints;
+  }
 
   int? get leadingWinnerId {
     if (!hasReachedTarget) return null;
-    if (score1 >= targetPoints && score1 > score2) return beyblade1Id;
-    if (score2 >= targetPoints && score2 > score1) return beyblade2Id;
-    return null;
+    if (isThreePlayer) {
+      if (score1 >= targetPoints && score1 > score2 && score1 > score3) {
+        return beyblade1Id;
+      }
+      if (score2 >= targetPoints && score2 > score1 && score2 > score3) {
+        return beyblade2Id;
+      }
+      if (score3 >= targetPoints && score3 > score1 && score3 > score2) {
+        return beyblade3Id;
+      }
+      return null;
+    } else {
+      if (score1 >= targetPoints && score1 > score2) return beyblade1Id;
+      if (score2 >= targetPoints && score2 > score1) return beyblade2Id;
+      return null;
+    }
   }
 
   StadiumBattleState copyWith({
+    int? playerCount,
     int? beyblade1Id,
     bool clearBeyblade1 = false,
     int? beyblade2Id,
     bool clearBeyblade2 = false,
+    int? beyblade3Id,
+    bool clearBeyblade3 = false,
     int? targetPoints,
     int? score1,
     int? score2,
+    int? score3,
     List<ScoreAction>? actionHistory,
     bool? victoryDialogTriggered,
   }) {
     return StadiumBattleState(
+      playerCount: playerCount ?? this.playerCount,
       beyblade1Id: clearBeyblade1 ? null : (beyblade1Id ?? this.beyblade1Id),
       beyblade2Id: clearBeyblade2 ? null : (beyblade2Id ?? this.beyblade2Id),
+      beyblade3Id: clearBeyblade3 ? null : (beyblade3Id ?? this.beyblade3Id),
       targetPoints: targetPoints ?? this.targetPoints,
       score1: score1 ?? this.score1,
       score2: score2 ?? this.score2,
+      score3: score3 ?? this.score3,
       actionHistory: actionHistory ?? this.actionHistory,
       victoryDialogTriggered:
           victoryDialogTriggered ?? this.victoryDialogTriggered,
@@ -93,76 +136,94 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
   @override
   StadiumBattleState build() => const StadiumBattleState();
 
+  void setPlayerCount(int count, List<Beyblade> beyblades) {
+    if (count != 2 && count != 3) return;
+    state = state.copyWith(
+      playerCount: count,
+      score1: 0,
+      score2: 0,
+      score3: 0,
+      actionHistory: const <ScoreAction>[],
+      victoryDialogTriggered: false,
+    );
+    ensureDefaultSelection(beyblades);
+  }
+
   void ensureDefaultSelection(List<Beyblade> beyblades) {
-    if (beyblades.length < 2) return;
+    final validIds = beyblades.map((b) => b.id).whereType<int>().toList();
+    if (validIds.length < 2) return;
 
-    final validIds = beyblades.map((b) => b.id).whereType<int>().toSet();
-    final current1Valid =
-        state.beyblade1Id != null && validIds.contains(state.beyblade1Id);
-    final current2Valid =
-        state.beyblade2Id != null && validIds.contains(state.beyblade2Id);
+    final validSet = validIds.toSet();
+    int? id1 = (state.beyblade1Id != null && validSet.contains(state.beyblade1Id))
+        ? state.beyblade1Id
+        : null;
+    int? id2 = (state.beyblade2Id != null && validSet.contains(state.beyblade2Id))
+        ? state.beyblade2Id
+        : null;
+    int? id3 = (state.beyblade3Id != null && validSet.contains(state.beyblade3Id))
+        ? state.beyblade3Id
+        : null;
 
-    if (current1Valid &&
-        current2Valid &&
-        state.beyblade1Id != state.beyblade2Id) {
+    id1 ??= validIds[0];
+    if (id2 == null || id2 == id1) {
+      id2 = validIds.firstWhere((id) => id != id1, orElse: () => validIds[0]);
+    }
+
+    if (state.isThreePlayer && validIds.length >= 3) {
+      if (id3 == null || id3 == id1 || id3 == id2) {
+        id3 = validIds.firstWhere(
+          (id) => id != id1 && id != id2,
+          orElse: () => validIds[0],
+        );
+      }
+    }
+
+    if (id1 == state.beyblade1Id &&
+        id2 == state.beyblade2Id &&
+        id3 == state.beyblade3Id) {
       return;
     }
 
-    final firstId = beyblades[0].id;
-    final secondId = beyblades[1].id;
-    if (firstId == null || secondId == null) return;
-
     state = state.copyWith(
-      beyblade1Id: current1Valid ? state.beyblade1Id : firstId,
-      beyblade2Id: current2Valid && state.beyblade2Id != firstId
-          ? state.beyblade2Id
-          : secondId,
+      beyblade1Id: id1,
+      beyblade2Id: id2,
+      beyblade3Id: id3,
       score1: 0,
       score2: 0,
+      score3: 0,
       actionHistory: const <ScoreAction>[],
       victoryDialogTriggered: false,
     );
   }
 
-  void selectBeyblade1(int? id) {
+  void selectBeybladeForPlayer(int playerNumber, int? id) {
     if (id == null) return;
-    if (id == state.beyblade2Id) {
-      state = state.copyWith(
-        beyblade1Id: id,
-        beyblade2Id: state.beyblade1Id,
-        score1: 0,
-        score2: 0,
-        actionHistory: const <ScoreAction>[],
-        victoryDialogTriggered: false,
-      );
-      return;
-    }
-    state = state.copyWith(
-      beyblade1Id: id,
-      score1: 0,
-      score2: 0,
-      actionHistory: const <ScoreAction>[],
-      victoryDialogTriggered: false,
-    );
-  }
 
-  void selectBeyblade2(int? id) {
-    if (id == null) return;
-    if (id == state.beyblade1Id) {
-      state = state.copyWith(
-        beyblade2Id: id,
-        beyblade1Id: state.beyblade2Id,
-        score1: 0,
-        score2: 0,
-        actionHistory: const <ScoreAction>[],
-        victoryDialogTriggered: false,
-      );
-      return;
+    int? id1 = state.beyblade1Id;
+    int? id2 = state.beyblade2Id;
+    int? id3 = state.beyblade3Id;
+
+    if (playerNumber == 1) {
+      if (id == id2) id2 = id1;
+      if (id == id3) id3 = id1;
+      id1 = id;
+    } else if (playerNumber == 2) {
+      if (id == id1) id1 = id2;
+      if (id == id3) id3 = id2;
+      id2 = id;
+    } else if (playerNumber == 3) {
+      if (id == id1) id1 = id3;
+      if (id == id2) id2 = id3;
+      id3 = id;
     }
+
     state = state.copyWith(
-      beyblade2Id: id,
+      beyblade1Id: id1,
+      beyblade2Id: id2,
+      beyblade3Id: id3,
       score1: 0,
       score2: 0,
+      score3: 0,
       actionHistory: const <ScoreAction>[],
       victoryDialogTriggered: false,
     );
@@ -182,6 +243,8 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
         playerNumber == 1 ? state.score1 + finishType.points : state.score1;
     final updatedScore2 =
         playerNumber == 2 ? state.score2 + finishType.points : state.score2;
+    final updatedScore3 =
+        playerNumber == 3 ? state.score3 + finishType.points : state.score3;
 
     final updatedHistory = <ScoreAction>[
       ...state.actionHistory,
@@ -191,6 +254,7 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     state = state.copyWith(
       score1: updatedScore1,
       score2: updatedScore2,
+      score3: updatedScore3,
       actionHistory: updatedHistory,
       victoryDialogTriggered: false,
     );
@@ -209,10 +273,14 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     final updatedScore2 = lastAction.playerNumber == 2
         ? (state.score2 - lastAction.finishType.points).clamp(0, 999)
         : state.score2;
+    final updatedScore3 = lastAction.playerNumber == 3
+        ? (state.score3 - lastAction.finishType.points).clamp(0, 999)
+        : state.score3;
 
     state = state.copyWith(
       score1: updatedScore1,
       score2: updatedScore2,
+      score3: updatedScore3,
       actionHistory: updatedHistory,
       victoryDialogTriggered: false,
     );
@@ -222,6 +290,7 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     state = state.copyWith(
       score1: 0,
       score2: 0,
+      score3: 0,
       actionHistory: const <ScoreAction>[],
       victoryDialogTriggered: false,
     );
@@ -255,7 +324,7 @@ class StadiumScreen extends ConsumerWidget {
     required int playerNumber,
     required List<Beyblade> beyblades,
     required int? selectedId,
-    required int? opponentId,
+    required Set<int> excludedIds,
     required ValueChanged<int> onSelected,
   }) async {
     HapticFeedback.mediumImpact();
@@ -269,7 +338,7 @@ class StadiumScreen extends ConsumerWidget {
           playerNumber: playerNumber,
           beyblades: beyblades,
           selectedId: selectedId,
-          opponentId: opponentId,
+          excludedIds: excludedIds,
           onSelected: (id) {
             onSelected(id);
             Navigator.of(sheetContext).pop();
@@ -279,18 +348,100 @@ class StadiumScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _saveCurrentBattle({
+    required BuildContext context,
+    required WidgetRef ref,
+    required Beyblade bey1,
+    required Beyblade bey2,
+    Beyblade? bey3,
+    required StadiumBattleState battleState,
+    int? explicitWinnerId,
+  }) async {
+    final id1 = bey1.id;
+    final id2 = bey2.id;
+    if (id1 == null || id2 == null) return;
+    if (battleState.isThreePlayer && bey3?.id == null) return;
+
+    int? resolvedWinnerId = explicitWinnerId;
+    if (resolvedWinnerId == null) {
+      if (battleState.isThreePlayer && bey3 != null) {
+        final s1 = battleState.score1;
+        final s2 = battleState.score2;
+        final s3 = battleState.score3;
+        if (s1 > s2 && s1 > s3) {
+          resolvedWinnerId = id1;
+        } else if (s2 > s1 && s2 > s3) {
+          resolvedWinnerId = id2;
+        } else if (s3 > s1 && s3 > s2) {
+          resolvedWinnerId = bey3.id;
+        }
+      } else {
+        if (battleState.score1 > battleState.score2) {
+          resolvedWinnerId = id1;
+        } else if (battleState.score2 > battleState.score1) {
+          resolvedWinnerId = id2;
+        }
+      }
+    }
+
+    final record = BattleRecord(
+      beyblade1Id: id1,
+      beyblade2Id: id2,
+      beyblade3Id: battleState.isThreePlayer ? bey3?.id : null,
+      beyblade1Name: bey1.name,
+      beyblade2Name: bey2.name,
+      beyblade3Name: battleState.isThreePlayer ? bey3?.name : null,
+      score1: battleState.score1,
+      score2: battleState.score2,
+      score3: battleState.isThreePlayer ? battleState.score3 : null,
+      winnerId: resolvedWinnerId,
+      timestamp: DateTime.now(),
+    );
+
+    await ref.read(battleHistoryProvider.notifier).recordBattle(record);
+    ref.read(stadiumBattleProvider.notifier).resetScoreboard();
+
+    if (context.mounted) {
+      final winnerName = resolvedWinnerId == id1
+          ? bey1.name
+          : (resolvedWinnerId == id2
+              ? bey2.name
+              : (resolvedWinnerId == bey3?.id ? bey3?.name : null));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppTheme.surfaceElevated,
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            winnerName != null
+                ? 'Batalla guardada: victoria para $winnerName'
+                : 'Batalla guardada en el historial.',
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _showVictoryDialog({
     required BuildContext context,
     required WidgetRef ref,
     required Beyblade bey1,
     required Beyblade bey2,
+    Beyblade? bey3,
     required StadiumBattleState battleState,
   }) async {
     final winnerId = battleState.leadingWinnerId;
-    final winnerBey = winnerId == bey1.id ? bey1 : bey2;
+    final winnerBey = winnerId == bey1.id
+        ? bey1
+        : (winnerId == bey2.id ? bey2 : (bey3 ?? bey1));
     final winnerColor = AppTheme.accentForBeyblade(winnerBey);
     final bey1Color = AppTheme.accentForBeyblade(bey1);
     final bey2Color = AppTheme.accentForBeyblade(bey2);
+    final bey3Color =
+        bey3 != null ? AppTheme.accentForBeyblade(bey3) : AppTheme.electricBlue;
 
     HapticFeedback.heavyImpact();
 
@@ -351,87 +502,39 @@ class StadiumScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                    horizontal: 14,
+                    vertical: 12,
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.background,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.borderSubtle),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              bey1.name,
-                              style: TextStyle(
-                                color: winnerId == bey1.id
-                                    ? bey1Color
-                                    : AppTheme.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${battleState.score1} pts',
-                              style: const TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
+                      _DialogScoreRow(
+                        name: bey1.name,
+                        score: battleState.score1,
+                        isWinner: winnerId == bey1.id,
+                        accentColor: bey1Color,
                       ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          'VS',
-                          style: TextStyle(
-                            color: AppTheme.textMuted,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                          ),
-                        ),
+                      const Divider(height: 14),
+                      _DialogScoreRow(
+                        name: bey2.name,
+                        score: battleState.score2,
+                        isWinner: winnerId == bey2.id,
+                        accentColor: bey2Color,
                       ),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: <Widget>[
-                            Text(
-                              bey2.name,
-                              style: TextStyle(
-                                color: winnerId == bey2.id
-                                    ? bey2Color
-                                    : AppTheme.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.right,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${battleState.score2} pts',
-                              style: const TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
+                      if (battleState.isThreePlayer && bey3 != null) ...<Widget>[
+                        const Divider(height: 14),
+                        _DialogScoreRow(
+                          name: bey3.name,
+                          score: battleState.score3,
+                          isWinner: winnerId == bey3.id,
+                          accentColor: bey3Color,
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -457,45 +560,19 @@ class StadiumScreen extends ConsumerWidget {
                     : Colors.white,
               ),
               onPressed: () async {
-                final id1 = bey1.id;
-                final id2 = bey2.id;
-                if (id1 == null || id2 == null) return;
-
                 HapticFeedback.mediumImpact();
-                final record = BattleRecord(
-                  beyblade1Id: id1,
-                  beyblade2Id: id2,
-                  beyblade1Name: bey1.name,
-                  beyblade2Name: bey2.name,
-                  score1: battleState.score1,
-                  score2: battleState.score2,
-                  winnerId: winnerId,
-                  timestamp: DateTime.now(),
-                );
-
-                await ref
-                    .read(battleHistoryProvider.notifier)
-                    .recordBattle(record);
-                ref.read(stadiumBattleProvider.notifier).resetScoreboard();
-
                 if (dialogContext.mounted) {
                   Navigator.of(dialogContext).pop();
                 }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: AppTheme.surfaceElevated,
-                      behavior: SnackBarBehavior.floating,
-                      content: Text(
-                        'Batalla guardada: victoria para ${winnerBey.name}',
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  );
-                }
+                await _saveCurrentBattle(
+                  context: context,
+                  ref: ref,
+                  bey1: bey1,
+                  bey2: bey2,
+                  bey3: bey3,
+                  battleState: battleState,
+                  explicitWinnerId: winnerId,
+                );
               },
               icon: const Icon(Icons.save_rounded, size: 18),
               label: const Text(
@@ -523,7 +600,10 @@ class StadiumScreen extends ConsumerWidget {
 
         final bey1 = _findById(beyblades, next.beyblade1Id);
         final bey2 = _findById(beyblades, next.beyblade2Id);
+        final bey3 =
+            next.isThreePlayer ? _findById(beyblades, next.beyblade3Id) : null;
         if (bey1 == null || bey2 == null) return;
+        if (next.isThreePlayer && bey3 == null) return;
 
         Future<void>.microtask(() {
           ref.read(stadiumBattleProvider.notifier).markVictoryDialogShown();
@@ -533,6 +613,7 @@ class StadiumScreen extends ConsumerWidget {
               ref: ref,
               bey1: bey1,
               bey2: bey2,
+              bey3: bey3,
               battleState: next,
             );
           }
@@ -542,6 +623,7 @@ class StadiumScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 14,
         title: Row(
           children: <Widget>[
             ClipRRect(
@@ -565,6 +647,17 @@ class StadiumScreen extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            const SizedBox(width: 10),
+            _PlayerCountToggle(
+              playerCount: battleState.playerCount,
+              onChanged: (count) {
+                HapticFeedback.selectionClick();
+                final list = beybladesAsync.valueOrNull ?? const <Beyblade>[];
+                ref
+                    .read(stadiumBattleProvider.notifier)
+                    .setPlayerCount(count, list);
+              },
+            ),
           ],
         ),
         actions: <Widget>[
@@ -582,7 +675,7 @@ class StadiumScreen extends ConsumerWidget {
                     letterSpacing: 0.5,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 for (final pts in _targetOptions) ...<Widget>[
                   _TargetPointChip(
                     points: pts,
@@ -594,7 +687,7 @@ class StadiumScreen extends ConsumerWidget {
                           .setTargetPoints(pts);
                     },
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                 ],
               ],
             ),
@@ -603,13 +696,35 @@ class StadiumScreen extends ConsumerWidget {
       ),
       body: beybladesAsync.when(
         data: (beyblades) {
-          if (beyblades.length < 2) {
-            return const _NotEnoughBeybladesView();
+          final requiredCount = battleState.isThreePlayer ? 3 : 2;
+          if (beyblades.length < requiredCount) {
+            return _NotEnoughBeybladesView(
+              requiredCount: requiredCount,
+              canSwitchToTwoPlayers:
+                  battleState.isThreePlayer && beyblades.length >= 2,
+              onSwitchToTwoPlayers: () {
+                ref
+                    .read(stadiumBattleProvider.notifier)
+                    .setPlayerCount(2, beyblades);
+              },
+            );
           }
 
           final valid1 = _findById(beyblades, battleState.beyblade1Id);
           final valid2 = _findById(beyblades, battleState.beyblade2Id);
-          if (valid1 == null || valid2 == null || valid1.id == valid2.id) {
+          final valid3 = battleState.isThreePlayer
+              ? _findById(beyblades, battleState.beyblade3Id)
+              : null;
+
+          final needsDefaultInit = valid1 == null ||
+              valid2 == null ||
+              valid1.id == valid2.id ||
+              (battleState.isThreePlayer &&
+                  (valid3 == null ||
+                      valid3.id == valid1.id ||
+                      valid3.id == valid2.id));
+
+          if (needsDefaultInit) {
             Future<void>.microtask(() {
               ref
                   .read(stadiumBattleProvider.notifier)
@@ -620,139 +735,273 @@ class StadiumScreen extends ConsumerWidget {
           final bey1 = valid1 ?? beyblades[0];
           final bey2 =
               (valid2 != null && valid2.id != bey1.id) ? valid2 : beyblades[1];
+          final bey3 = battleState.isThreePlayer
+              ? ((valid3 != null &&
+                      valid3.id != bey1.id &&
+                      valid3.id != bey2.id)
+                  ? valid3
+                  : beyblades.firstWhere(
+                      (b) => b.id != bey1.id && b.id != bey2.id,
+                      orElse: () => beyblades.last,
+                    ))
+              : null;
 
           final bey1Accent = AppTheme.accentForBeyblade(bey1);
           final bey2Accent = AppTheme.accentForBeyblade(bey2);
+          final bey3Accent = bey3 != null
+              ? AppTheme.accentForBeyblade(bey3)
+              : AppTheme.emeraldGreen;
 
           final lastAction = battleState.actionHistory.isNotEmpty
               ? battleState.actionHistory.last
               : null;
 
+          final hasAnyScore = battleState.score1 > 0 ||
+              battleState.score2 > 0 ||
+              (battleState.isThreePlayer && battleState.score3 > 0);
+
+          String lastPlayerName(int pNum) {
+            if (pNum == 1) return bey1.name;
+            if (pNum == 2) return bey2.name;
+            return bey3?.name ?? 'Blader 3';
+          }
+
           return SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isCompactHeight = constraints.maxHeight < 560;
+                final isCompactHeight = constraints.maxHeight < 580;
 
                 return Padding(
                   padding: EdgeInsets.fromLTRB(
                     12,
                     isCompactHeight ? 4 : 6,
                     12,
-                    isCompactHeight ? 8 : 12,
+                    isCompactHeight ? 8 : 10,
                   ),
                   child: Column(
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _BitBeastAvatarSelectorCard(
-                              playerLabel: 'BLADER 1',
-                              beyblade: bey1,
-                              accentColor: bey1Accent,
-                              isCompact: isCompactHeight,
-                              onTap: () => _openBitBeastPickerModal(
-                                context: context,
-                                playerNumber: 1,
-                                beyblades: beyblades,
-                                selectedId: bey1.id,
-                                opponentId: bey2.id,
-                                onSelected: (id) {
-                                  ref
-                                      .read(stadiumBattleProvider.notifier)
-                                      .selectBeyblade1(id);
-                                },
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.surface,
-                                borderRadius: BorderRadius.circular(10),
-                                border:
-                                    Border.all(color: AppTheme.borderSubtle),
-                              ),
-                              child: const Text(
-                                'VS',
-                                style: TextStyle(
-                                  color: AppTheme.textMuted,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.8,
+                      if (!battleState.isThreePlayer) ...<Widget>[
+                        // Modo 2 Jugadores: Selectores superiores + 2 paneles lado a lado
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: _BitBeastAvatarSelectorCard(
+                                playerLabel: 'BLADER 1',
+                                beyblade: bey1,
+                                accentColor: bey1Accent,
+                                isCompact: isCompactHeight,
+                                onTap: () => _openBitBeastPickerModal(
+                                  context: context,
+                                  playerNumber: 1,
+                                  beyblades: beyblades,
+                                  selectedId: bey1.id,
+                                  excludedIds: <int>{
+                                    if (bey2.id != null) bey2.id!,
+                                  },
+                                  onSelected: (id) {
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .selectBeybladeForPlayer(1, id);
+                                  },
                                 ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: _BitBeastAvatarSelectorCard(
-                              playerLabel: 'BLADER 2',
-                              beyblade: bey2,
-                              accentColor: bey2Accent,
-                              isCompact: isCompactHeight,
-                              onTap: () => _openBitBeastPickerModal(
-                                context: context,
-                                playerNumber: 2,
-                                beyblades: beyblades,
-                                selectedId: bey2.id,
-                                opponentId: bey1.id,
-                                onSelected: (id) {
-                                  ref
-                                      .read(stadiumBattleProvider.notifier)
-                                      .selectBeyblade2(id);
-                                },
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surface,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border:
+                                      Border.all(color: AppTheme.borderSubtle),
+                                ),
+                                child: const Text(
+                                  'VS',
+                                  style: TextStyle(
+                                    color: AppTheme.textMuted,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: isCompactHeight ? 8 : 10),
-                      Expanded(
-                        child: Row(
-                          children: <Widget>[
                             Expanded(
-                              child: _CombatantScorePanel(
-                                playerNumber: 1,
-                                beyblade: bey1,
-                                score: battleState.score1,
-                                targetPoints: battleState.targetPoints,
-                                panelAccent: bey1Accent,
-                                onScoreFinish: (finishType) {
-                                  HapticFeedback.mediumImpact();
-                                  ref
-                                      .read(stadiumBattleProvider.notifier)
-                                      .addPoints(1, finishType);
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _CombatantScorePanel(
-                                playerNumber: 2,
+                              child: _BitBeastAvatarSelectorCard(
+                                playerLabel: 'BLADER 2',
                                 beyblade: bey2,
-                                score: battleState.score2,
-                                targetPoints: battleState.targetPoints,
-                                panelAccent: bey2Accent,
-                                onScoreFinish: (finishType) {
-                                  HapticFeedback.mediumImpact();
-                                  ref
-                                      .read(stadiumBattleProvider.notifier)
-                                      .addPoints(2, finishType);
-                                },
+                                accentColor: bey2Accent,
+                                isCompact: isCompactHeight,
+                                onTap: () => _openBitBeastPickerModal(
+                                  context: context,
+                                  playerNumber: 2,
+                                  beyblades: beyblades,
+                                  selectedId: bey2.id,
+                                  excludedIds: <int>{
+                                    if (bey1.id != null) bey1.id!,
+                                  },
+                                  onSelected: (id) {
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .selectBeybladeForPlayer(2, id);
+                                  },
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      SizedBox(height: isCompactHeight ? 8 : 10),
+                        SizedBox(height: isCompactHeight ? 8 : 10),
+                        Expanded(
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: _CombatantScorePanel(
+                                  playerNumber: 1,
+                                  beyblade: bey1,
+                                  score: battleState.score1,
+                                  targetPoints: battleState.targetPoints,
+                                  panelAccent: bey1Accent,
+                                  onScoreFinish: (finishType) {
+                                    HapticFeedback.mediumImpact();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .addPoints(1, finishType);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _CombatantScorePanel(
+                                  playerNumber: 2,
+                                  beyblade: bey2,
+                                  score: battleState.score2,
+                                  targetPoints: battleState.targetPoints,
+                                  panelAccent: bey2Accent,
+                                  onScoreFinish: (finishType) {
+                                    HapticFeedback.mediumImpact();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .addPoints(2, finishType);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (bey3 != null) ...<Widget>[
+                        // Modo 3 Jugadores: 3 paneles horizontales apilados sin overflow
+                        Expanded(
+                          child: Column(
+                            children: <Widget>[
+                              Expanded(
+                                child: _ThreePlayerHorizontalPanel(
+                                  playerNumber: 1,
+                                  beyblade: bey1,
+                                  score: battleState.score1,
+                                  targetPoints: battleState.targetPoints,
+                                  panelAccent: bey1Accent,
+                                  onTapSelectBey: () =>
+                                      _openBitBeastPickerModal(
+                                    context: context,
+                                    playerNumber: 1,
+                                    beyblades: beyblades,
+                                    selectedId: bey1.id,
+                                    excludedIds: <int>{
+                                      if (bey2.id != null) bey2.id!,
+                                      if (bey3.id != null) bey3.id!,
+                                    },
+                                    onSelected: (id) {
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .selectBeybladeForPlayer(1, id);
+                                    },
+                                  ),
+                                  onScoreFinish: (finishType) {
+                                    HapticFeedback.mediumImpact();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .addPoints(1, finishType);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Expanded(
+                                child: _ThreePlayerHorizontalPanel(
+                                  playerNumber: 2,
+                                  beyblade: bey2,
+                                  score: battleState.score2,
+                                  targetPoints: battleState.targetPoints,
+                                  panelAccent: bey2Accent,
+                                  onTapSelectBey: () =>
+                                      _openBitBeastPickerModal(
+                                    context: context,
+                                    playerNumber: 2,
+                                    beyblades: beyblades,
+                                    selectedId: bey2.id,
+                                    excludedIds: <int>{
+                                      if (bey1.id != null) bey1.id!,
+                                      if (bey3.id != null) bey3.id!,
+                                    },
+                                    onSelected: (id) {
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .selectBeybladeForPlayer(2, id);
+                                    },
+                                  ),
+                                  onScoreFinish: (finishType) {
+                                    HapticFeedback.mediumImpact();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .addPoints(2, finishType);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Expanded(
+                                child: _ThreePlayerHorizontalPanel(
+                                  playerNumber: 3,
+                                  beyblade: bey3,
+                                  score: battleState.score3,
+                                  targetPoints: battleState.targetPoints,
+                                  panelAccent: bey3Accent,
+                                  onTapSelectBey: () =>
+                                      _openBitBeastPickerModal(
+                                    context: context,
+                                    playerNumber: 3,
+                                    beyblades: beyblades,
+                                    selectedId: bey3.id,
+                                    excludedIds: <int>{
+                                      if (bey1.id != null) bey1.id!,
+                                      if (bey2.id != null) bey2.id!,
+                                    },
+                                    onSelected: (id) {
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .selectBeybladeForPlayer(3, id);
+                                    },
+                                  ),
+                                  onScoreFinish: (finishType) {
+                                    HapticFeedback.mediumImpact();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .addPoints(3, finishType);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      SizedBox(height: isCompactHeight ? 6 : 8),
                       Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: 12,
-                          vertical: isCompactHeight ? 8 : 10,
+                          vertical: isCompactHeight ? 7 : 9,
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.surface,
@@ -774,7 +1023,7 @@ class StadiumScreen extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      'Último: ${lastAction.playerNumber == 1 ? bey1.name : bey2.name} (${lastAction.finishType.buttonLabel})',
+                                      'Último: ${lastPlayerName(lastAction.playerNumber)} (${lastAction.finishType.buttonLabel})',
                                       style: const TextStyle(
                                         color: AppTheme.textSecondary,
                                         fontSize: 11,
@@ -786,7 +1035,7 @@ class StadiumScreen extends ConsumerWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                             ],
                             Row(
                               children: <Widget>[
@@ -798,7 +1047,7 @@ class StadiumScreen extends ConsumerWidget {
                                         color: AppTheme.borderSubtle,
                                       ),
                                       padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
+                                        vertical: 9,
                                       ),
                                       visualDensity: VisualDensity.compact,
                                       shape: RoundedRectangleBorder(
@@ -840,15 +1089,14 @@ class StadiumScreen extends ConsumerWidget {
                                         ),
                                       ),
                                       padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
+                                        vertical: 9,
                                       ),
                                       visualDensity: VisualDensity.compact,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
-                                    onPressed: (battleState.score1 == 0 &&
-                                            battleState.score2 == 0)
+                                    onPressed: !hasAnyScore
                                         ? null
                                         : () {
                                             HapticFeedback.mediumImpact();
@@ -872,8 +1120,7 @@ class StadiumScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                if (battleState.score1 > 0 ||
-                                    battleState.score2 > 0) ...<Widget>[
+                                if (hasAnyScore) ...<Widget>[
                                   const SizedBox(width: 8),
                                   FilledButton.icon(
                                     style: FilledButton.styleFrom(
@@ -881,7 +1128,7 @@ class StadiumScreen extends ConsumerWidget {
                                       foregroundColor: const Color(0xFF031811),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
-                                        vertical: 10,
+                                        vertical: 9,
                                       ),
                                       visualDensity: VisualDensity.compact,
                                       shape: RoundedRectangleBorder(
@@ -889,55 +1136,15 @@ class StadiumScreen extends ConsumerWidget {
                                       ),
                                     ),
                                     onPressed: () async {
-                                      final id1 = bey1.id;
-                                      final id2 = bey2.id;
-                                      if (id1 == null || id2 == null) return;
-
                                       HapticFeedback.mediumImpact();
-                                      final int? manualWinnerId =
-                                          battleState.score1 >
-                                                  battleState.score2
-                                              ? id1
-                                              : (battleState.score2 >
-                                                      battleState.score1
-                                                  ? id2
-                                                  : null);
-
-                                      final record = BattleRecord(
-                                        beyblade1Id: id1,
-                                        beyblade2Id: id2,
-                                        beyblade1Name: bey1.name,
-                                        beyblade2Name: bey2.name,
-                                        score1: battleState.score1,
-                                        score2: battleState.score2,
-                                        winnerId: manualWinnerId,
-                                        timestamp: DateTime.now(),
+                                      await _saveCurrentBattle(
+                                        context: context,
+                                        ref: ref,
+                                        bey1: bey1,
+                                        bey2: bey2,
+                                        bey3: bey3,
+                                        battleState: battleState,
                                       );
-
-                                      await ref
-                                          .read(battleHistoryProvider.notifier)
-                                          .recordBattle(record);
-                                      ref
-                                          .read(stadiumBattleProvider.notifier)
-                                          .resetScoreboard();
-
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            backgroundColor:
-                                                AppTheme.surfaceElevated,
-                                            behavior: SnackBarBehavior.floating,
-                                            content: Text(
-                                              'Batalla guardada en el historial.',
-                                              style: TextStyle(
-                                                color: AppTheme.textPrimary,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      }
                                     },
                                     icon: const Icon(
                                       Icons.save_rounded,
@@ -974,6 +1181,432 @@ class StadiumScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PlayerCountToggle extends StatelessWidget {
+  final int playerCount;
+  final ValueChanged<int> onChanged;
+
+  const _PlayerCountToggle({
+    required this.playerCount,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _ModePill(
+            label: '2J',
+            tooltip: '2 Jugadores',
+            isSelected: playerCount == 2,
+            onTap: () => onChanged(2),
+          ),
+          const SizedBox(width: 2),
+          _ModePill(
+            label: '3J',
+            tooltip: '3 Jugadores',
+            isSelected: playerCount == 3,
+            onTap: () => onChanged(3),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModePill extends StatelessWidget {
+  final String label;
+  final String tooltip;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ModePill({
+    required this.label,
+    required this.tooltip,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppTheme.electricBlue.withValues(alpha: 0.22)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? AppTheme.electricBlue : Colors.transparent,
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                playerIconFor(label),
+                size: 13,
+                color:
+                    isSelected ? AppTheme.electricBlue : AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isSelected
+                      ? AppTheme.electricBlue
+                      : AppTheme.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData playerIconFor(String text) {
+    return text == '3J' ? Icons.groups_rounded : Icons.people_alt_rounded;
+  }
+}
+
+class _DialogScoreRow extends StatelessWidget {
+  final String name;
+  final int score;
+  final bool isWinner;
+  final Color accentColor;
+
+  const _DialogScoreRow({
+    required this.name,
+    required this.score,
+    required this.isWinner,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Expanded(
+          child: Row(
+            children: <Widget>[
+              if (isWinner) ...<Widget>[
+                Icon(
+                  Icons.emoji_events_rounded,
+                  size: 16,
+                  color: accentColor,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: isWinner ? accentColor : AppTheme.textPrimary,
+                    fontWeight: isWinner ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          '$score pts',
+          style: TextStyle(
+            color: isWinner ? accentColor : AppTheme.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThreePlayerHorizontalPanel extends StatelessWidget {
+  final int playerNumber;
+  final Beyblade beyblade;
+  final int score;
+  final int targetPoints;
+  final Color panelAccent;
+  final VoidCallback onTapSelectBey;
+  final ValueChanged<FinishType> onScoreFinish;
+
+  const _ThreePlayerHorizontalPanel({
+    required this.playerNumber,
+    required this.beyblade,
+    required this.score,
+    required this.targetPoints,
+    required this.panelAccent,
+    required this.onTapSelectBey,
+    required this.onScoreFinish,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lineColor = AppTheme.colorForLine(beyblade.line);
+    final progress = (score / targetPoints).clamp(0.0, 1.0);
+    final hasValidPhoto = beyblade.imagePath != null &&
+        beyblade.imagePath!.trim().isNotEmpty &&
+        File(beyblade.imagePath!).existsSync();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isVeryCompact = constraints.maxHeight < 128;
+
+        return Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: isVeryCompact ? 6 : 8,
+          ),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: panelAccent.withValues(alpha: 0.75),
+              width: 1.5,
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: panelAccent.withValues(alpha: 0.12),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              // Encabezado del jugador: Avatar + Nombre + Cambiar + Puntaje grande
+              Expanded(
+                child: Row(
+                  children: <Widget>[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: onTapSelectBey,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Container(
+                            width: isVeryCompact ? 38 : 44,
+                            height: isVeryCompact ? 38 : 44,
+                            decoration: BoxDecoration(
+                              color: panelAccent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: panelAccent,
+                                width: 1.6,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: hasValidPhoto
+                                ? Image.file(
+                                    File(beyblade.imagePath!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : Center(
+                                    child: AppTheme.buildTypeIcon(
+                                      beyblade.type,
+                                      size: isVeryCompact ? 20 : 22,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: onTapSelectBey,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Text(
+                                  'BLADER $playerNumber',
+                                  style: TextStyle(
+                                    color: panelAccent,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                AppTheme.buildSpinBadge(beyblade.spinDirection),
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: lineColor.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: lineColor.withValues(alpha: 0.5),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    beyblade.line.code,
+                                    style: TextStyle(
+                                      color: lineColor,
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.swap_horiz_rounded,
+                                  size: 13,
+                                  color: panelAccent,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: <Widget>[
+                                AppTheme.buildTypeIcon(
+                                  beyblade.type,
+                                  size: 13,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    beyblade.name,
+                                    style: TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: isVeryCompact ? 13 : 14.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 3.5,
+                                backgroundColor: AppTheme.background,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(panelAccent),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 52),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: panelAccent.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$score',
+                          style: TextStyle(
+                            color: panelAccent,
+                            fontSize: isVeryCompact ? 26 : 32,
+                            fontWeight: FontWeight.w900,
+                            height: 1.0,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: isVeryCompact ? 4 : 6),
+              // Fila de los 4 botones de victoria oficiales: +1 Spin, +2 Over, +2 Burst, +3 Xtreme
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _FinishActionButton(
+                      label: FinishType.spin.buttonLabel,
+                      accentColor: AppTheme.emeraldGreen,
+                      verticalPadding: isVeryCompact ? 5 : 7,
+                      fontSize: 11,
+                      onPressed: () => onScoreFinish(FinishType.spin),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: _FinishActionButton(
+                      label: FinishType.over.buttonLabel,
+                      accentColor: AppTheme.electricBlue,
+                      verticalPadding: isVeryCompact ? 5 : 7,
+                      fontSize: 11,
+                      onPressed: () => onScoreFinish(FinishType.over),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: _FinishActionButton(
+                      label: FinishType.burst.buttonLabel,
+                      accentColor: AppTheme.goldAccent,
+                      verticalPadding: isVeryCompact ? 5 : 7,
+                      fontSize: 11,
+                      onPressed: () => onScoreFinish(FinishType.burst),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: _FinishActionButton(
+                      label: FinishType.xtreme.buttonLabel,
+                      accentColor: AppTheme.neonOrange,
+                      verticalPadding: isVeryCompact ? 5 : 7,
+                      fontSize: 11,
+                      onPressed: () => onScoreFinish(FinishType.xtreme),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1151,21 +1784,21 @@ class _BitBeastPickerModal extends StatelessWidget {
   final int playerNumber;
   final List<Beyblade> beyblades;
   final int? selectedId;
-  final int? opponentId;
+  final Set<int> excludedIds;
   final ValueChanged<int> onSelected;
 
   const _BitBeastPickerModal({
     required this.playerNumber,
     required this.beyblades,
     required this.selectedId,
-    required this.opponentId,
+    required this.excludedIds,
     required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
     final availableBeyblades = beyblades
-        .where((b) => b.id != null && b.id != opponentId)
+        .where((b) => b.id != null && !excludedIds.contains(b.id))
         .toList();
 
     return DraggableScrollableSheet(
@@ -1380,7 +2013,7 @@ class _TargetPointChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
               ? AppTheme.neonOrange.withValues(alpha: 0.2)
@@ -1584,11 +2217,28 @@ class _CombatantScorePanel extends StatelessWidget {
                 onPressed: () => onScoreFinish(FinishType.spin),
               ),
               SizedBox(height: buttonSpacing),
-              _FinishActionButton(
-                label: FinishType.overOrBurst.buttonLabel,
-                accentColor: AppTheme.electricBlue,
-                verticalPadding: buttonVerticalPadding,
-                onPressed: () => onScoreFinish(FinishType.overOrBurst),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _FinishActionButton(
+                      label: FinishType.over.buttonLabel,
+                      accentColor: AppTheme.electricBlue,
+                      verticalPadding: buttonVerticalPadding,
+                      fontSize: 11.5,
+                      onPressed: () => onScoreFinish(FinishType.over),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _FinishActionButton(
+                      label: FinishType.burst.buttonLabel,
+                      accentColor: AppTheme.goldAccent,
+                      verticalPadding: buttonVerticalPadding,
+                      fontSize: 11.5,
+                      onPressed: () => onScoreFinish(FinishType.burst),
+                    ),
+                  ),
+                ],
               ),
               SizedBox(height: buttonSpacing),
               _FinishActionButton(
@@ -1609,12 +2259,14 @@ class _FinishActionButton extends StatelessWidget {
   final String label;
   final Color accentColor;
   final double verticalPadding;
+  final double fontSize;
   final VoidCallback onPressed;
 
   const _FinishActionButton({
     required this.label,
     required this.accentColor,
     required this.verticalPadding,
+    this.fontSize = 12.5,
     required this.onPressed,
   });
 
@@ -1628,7 +2280,7 @@ class _FinishActionButton extends StatelessWidget {
         onTap: onPressed,
         child: Container(
           padding: EdgeInsets.symmetric(
-            horizontal: 8,
+            horizontal: 6,
             vertical: verticalPadding,
           ),
           decoration: BoxDecoration(
@@ -1643,7 +2295,7 @@ class _FinishActionButton extends StatelessWidget {
               label,
               style: TextStyle(
                 color: accentColor,
-                fontSize: 12.5,
+                fontSize: fontSize,
                 fontWeight: FontWeight.w800,
               ),
               maxLines: 1,
@@ -1657,7 +2309,15 @@ class _FinishActionButton extends StatelessWidget {
 }
 
 class _NotEnoughBeybladesView extends StatelessWidget {
-  const _NotEnoughBeybladesView();
+  final int requiredCount;
+  final bool canSwitchToTwoPlayers;
+  final VoidCallback? onSwitchToTwoPlayers;
+
+  const _NotEnoughBeybladesView({
+    this.requiredCount = 2,
+    this.canSwitchToTwoPlayers = false,
+    this.onSwitchToTwoPlayers,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1695,9 +2355,9 @@ class _NotEnoughBeybladesView extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Se necesitan al menos 2 Beyblades',
-                style: TextStyle(
+              Text(
+                'Se necesitan al menos $requiredCount Beyblades',
+                style: const TextStyle(
                   color: AppTheme.textPrimary,
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
@@ -1705,14 +2365,23 @@ class _NotEnoughBeybladesView extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Ve a la pestaña Garaje y registra dos o más Beyblades para iniciar un combate en el Estadio.',
-                style: TextStyle(
+              Text(
+                'Ve a la pestaña Garaje y registra $requiredCount o más Beyblades para iniciar un combate de $requiredCount jugadores.',
+                style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 13.5,
                 ),
                 textAlign: TextAlign.center,
               ),
+              if (canSwitchToTwoPlayers && onSwitchToTwoPlayers != null) ...<
+                  Widget>[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: onSwitchToTwoPlayers,
+                  icon: const Icon(Icons.people_alt_rounded, size: 18),
+                  label: const Text('Volver a Modo 2 Jugadores'),
+                ),
+              ],
             ],
           ),
         ),

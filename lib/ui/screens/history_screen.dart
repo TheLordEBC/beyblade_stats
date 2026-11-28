@@ -509,13 +509,22 @@ class _BattleHistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final formattedDate =
         DateFormat('dd/MM/yyyy • HH:mm').format(battle.timestamp);
+    final isThreePlayer = battle.isThreePlayer;
     final isBey1Winner = battle.winnerId == battle.beyblade1Id ||
-        (battle.winnerId == null && battle.score1 > battle.score2);
+        (!isThreePlayer &&
+            battle.winnerId == null &&
+            battle.score1 > battle.score2);
     final isBey2Winner = battle.winnerId == battle.beyblade2Id ||
-        (battle.winnerId == null && battle.score2 > battle.score1);
+        (!isThreePlayer &&
+            battle.winnerId == null &&
+            battle.score2 > battle.score1);
+    final isBey3Winner =
+        isThreePlayer && battle.winnerId == battle.beyblade3Id;
     final winnerName = isBey1Winner
         ? battle.beyblade1Name
-        : (isBey2Winner ? battle.beyblade2Name : null);
+        : (isBey2Winner
+            ? battle.beyblade2Name
+            : (isBey3Winner ? battle.beyblade3Name : null));
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -623,89 +632,182 @@ class _BattleHistoryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  battle.beyblade1Name,
-                  style: TextStyle(
-                    color: isBey1Winner
-                        ? AppTheme.electricBlue
-                        : AppTheme.textPrimary,
-                    fontSize: 15,
-                    fontWeight:
-                        isBey1Winner ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.background,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      '${battle.score1}',
-                      style: TextStyle(
-                        color: isBey1Winner
-                            ? AppTheme.electricBlue
-                            : AppTheme.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
+          if (!isThreePlayer)
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    battle.beyblade1Name,
+                    style: TextStyle(
+                      color: isBey1Winner
+                          ? AppTheme.electricBlue
+                          : AppTheme.textPrimary,
+                      fontSize: 15,
+                      fontWeight:
+                          isBey1Winner ? FontWeight.w800 : FontWeight.w600,
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '-',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.background,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        '${battle.score1}',
                         style: TextStyle(
-                          color: AppTheme.textMuted,
-                          fontWeight: FontWeight.w700,
+                          color: isBey1Winner
+                              ? AppTheme.electricBlue
+                              : AppTheme.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                    ),
-                    Text(
-                      '${battle.score2}',
-                      style: TextStyle(
-                        color: isBey2Winner
-                            ? AppTheme.neonOrange
-                            : AppTheme.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          '-',
+                          style: TextStyle(
+                            color: AppTheme.textMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  battle.beyblade2Name,
-                  style: TextStyle(
-                    color: isBey2Winner
-                        ? AppTheme.neonOrange
-                        : AppTheme.textPrimary,
-                    fontSize: 15,
-                    fontWeight:
-                        isBey2Winner ? FontWeight.w800 : FontWeight.w600,
+                      Text(
+                        '${battle.score2}',
+                        style: TextStyle(
+                          color: isBey2Winner
+                              ? AppTheme.neonOrange
+                              : AppTheme.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
                 ),
+                Expanded(
+                  child: Text(
+                    battle.beyblade2Name,
+                    style: TextStyle(
+                      color: isBey2Winner
+                          ? AppTheme.neonOrange
+                          : AppTheme.textPrimary,
+                      fontSize: 15,
+                      fontWeight:
+                          isBey2Winner ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                  ),
+                ),
+              ],
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.borderSubtle),
               ),
-            ],
-          ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _ThreePlayerScoreCell(
+                      name: battle.beyblade1Name,
+                      score: battle.score1,
+                      isWinner: isBey1Winner,
+                      accentColor: AppTheme.electricBlue,
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 28,
+                    color: AppTheme.borderSubtle,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  Expanded(
+                    child: _ThreePlayerScoreCell(
+                      name: battle.beyblade2Name,
+                      score: battle.score2,
+                      isWinner: isBey2Winner,
+                      accentColor: AppTheme.neonOrange,
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 28,
+                    color: AppTheme.borderSubtle,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  Expanded(
+                    child: _ThreePlayerScoreCell(
+                      name: battle.beyblade3Name ?? 'BLADER 3',
+                      score: battle.score3 ?? 0,
+                      isWinner: isBey3Winner,
+                      accentColor: AppTheme.emeraldGreen,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _ThreePlayerScoreCell extends StatelessWidget {
+  final String name;
+  final int score;
+  final bool isWinner;
+  final Color accentColor;
+
+  const _ThreePlayerScoreCell({
+    required this.name,
+    required this.score,
+    required this.isWinner,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          name,
+          style: TextStyle(
+            color: isWinner ? accentColor : AppTheme.textSecondary,
+            fontSize: 12,
+            fontWeight: isWinner ? FontWeight.w800 : FontWeight.w600,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 3),
+        Text(
+          '$score pts',
+          style: TextStyle(
+            color: isWinner ? accentColor : AppTheme.textPrimary,
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ],
     );
   }
 }

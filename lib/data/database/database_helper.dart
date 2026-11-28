@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 5;
+  static const int _dbVersion = 6;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -74,14 +74,18 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         beyblade1_id INTEGER NOT NULL,
         beyblade2_id INTEGER NOT NULL,
+        beyblade3_id INTEGER,
         beyblade1_name TEXT NOT NULL,
         beyblade2_name TEXT NOT NULL,
+        beyblade3_name TEXT,
         score1 INTEGER NOT NULL,
         score2 INTEGER NOT NULL,
+        score3 INTEGER,
         winner_id INTEGER,
         timestamp TEXT NOT NULL,
         FOREIGN KEY (beyblade1_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE,
-        FOREIGN KEY (beyblade2_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE
+        FOREIGN KEY (beyblade2_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE,
+        FOREIGN KEY (beyblade3_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE
       )
     ''');
   }
@@ -149,6 +153,29 @@ class DatabaseHelper {
           'UPDATE $tableBeyblades SET bitType = type WHERE bitType IS NULL',
         );
         existingColumnNames.add('bitType');
+      }
+    }
+
+    if (oldVersion < 6) {
+      final battlesColumnsResult = await db.rawQuery(
+        'PRAGMA table_info($tableBattles)',
+      );
+      final battlesColumns = battlesColumnsResult
+          .map((row) => (row['name'] as String?) ?? '')
+          .toSet();
+
+      final v6BattleMigrations = <String, String>{
+        'beyblade3_id': 'INTEGER',
+        'beyblade3_name': 'TEXT',
+        'score3': 'INTEGER',
+      };
+
+      for (final entry in v6BattleMigrations.entries) {
+        if (!battlesColumns.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE $tableBattles ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
       }
     }
   }
@@ -234,43 +261,53 @@ class DatabaseHelper {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
 
-      final int? resolvedWinnerId = record.winnerId ??
-          (record.score1 > record.score2
-              ? record.beyblade1Id
-              : (record.score2 > record.score1 ? record.beyblade2Id : null));
+      final participantIds = <int>[
+        record.beyblade1Id,
+        record.beyblade2Id,
+        if (record.beyblade3Id != null) record.beyblade3Id!,
+      ];
+
+      int? resolvedWinnerId = record.winnerId;
+      if (resolvedWinnerId == null) {
+        if (record.beyblade3Id != null) {
+          final s1 = record.score1;
+          final s2 = record.score2;
+          final s3 = record.score3 ?? 0;
+          if (s1 > s2 && s1 > s3) {
+            resolvedWinnerId = record.beyblade1Id;
+          } else if (s2 > s1 && s2 > s3) {
+            resolvedWinnerId = record.beyblade2Id;
+          } else if (s3 > s1 && s3 > s2) {
+            resolvedWinnerId = record.beyblade3Id;
+          }
+        } else {
+          if (record.score1 > record.score2) {
+            resolvedWinnerId = record.beyblade1Id;
+          } else if (record.score2 > record.score1) {
+            resolvedWinnerId = record.beyblade2Id;
+          }
+        }
+      }
 
       if (resolvedWinnerId == null) {
-        await txn.rawUpdate(
-          'UPDATE $tableBeyblades SET draws = draws + 1 WHERE id = ?',
-          <Object>[record.beyblade1Id],
-        );
-        if (record.beyblade2Id != record.beyblade1Id) {
+        for (final participantId in participantIds.toSet()) {
           await txn.rawUpdate(
             'UPDATE $tableBeyblades SET draws = draws + 1 WHERE id = ?',
-            <Object>[record.beyblade2Id],
+            <Object>[participantId],
           );
         }
-      } else if (resolvedWinnerId == record.beyblade1Id) {
+      } else {
         await txn.rawUpdate(
           'UPDATE $tableBeyblades SET wins = wins + 1 WHERE id = ?',
-          <Object>[record.beyblade1Id],
+          <Object>[resolvedWinnerId],
         );
-        if (record.beyblade2Id != record.beyblade1Id) {
-          await txn.rawUpdate(
-            'UPDATE $tableBeyblades SET losses = losses + 1 WHERE id = ?',
-            <Object>[record.beyblade2Id],
-          );
-        }
-      } else if (resolvedWinnerId == record.beyblade2Id) {
-        await txn.rawUpdate(
-          'UPDATE $tableBeyblades SET wins = wins + 1 WHERE id = ?',
-          <Object>[record.beyblade2Id],
-        );
-        if (record.beyblade1Id != record.beyblade2Id) {
-          await txn.rawUpdate(
-            'UPDATE $tableBeyblades SET losses = losses + 1 WHERE id = ?',
-            <Object>[record.beyblade1Id],
-          );
+        for (final participantId in participantIds.toSet()) {
+          if (participantId != resolvedWinnerId) {
+            await txn.rawUpdate(
+              'UPDATE $tableBeyblades SET losses = losses + 1 WHERE id = ?',
+              <Object>[participantId],
+            );
+          }
         }
       }
 
