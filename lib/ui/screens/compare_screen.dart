@@ -477,6 +477,8 @@ class _CompareBeyHeaderCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 5),
+              AppTheme.buildSpinBadge(beyblade.spinDirection),
               const SizedBox(width: 6),
               AppTheme.buildTypeIcon(
                 beyblade.type,

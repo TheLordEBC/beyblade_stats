@@ -48,6 +48,29 @@ enum BeybladeLine {
   }
 }
 
+enum SpinDirection {
+  right('Derecha', 'R'),
+  left('Izquierda', 'L');
+
+  final String displayName;
+  final String shortCode;
+
+  const SpinDirection(this.displayName, this.shortCode);
+
+  static SpinDirection fromString(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return SpinDirection.right;
+    }
+    final normalized = value.trim().toLowerCase();
+    if (normalized == 'izquierda' ||
+        normalized == 'left' ||
+        normalized == 'l') {
+      return SpinDirection.left;
+    }
+    return SpinDirection.right;
+  }
+}
+
 class Beyblade {
   static const String defaultColorHex = '#1565C0';
 
@@ -55,6 +78,7 @@ class Beyblade {
   final String name;
   final BeybladeType type;
   final BeybladeLine line;
+  final SpinDirection spinDirection;
   final String colorHex;
   final String? imagePath;
   final String blade;
@@ -85,6 +109,7 @@ class Beyblade {
     required this.name,
     required this.type,
     this.line = BeybladeLine.bx,
+    this.spinDirection = SpinDirection.right,
     this.colorHex = defaultColorHex,
     this.imagePath,
     this.blade = '',
@@ -113,12 +138,18 @@ class Beyblade {
     required String ratchet,
     required String bit,
   }) {
-    final parts = <String>[
-      if (blade.trim().isNotEmpty) blade.trim().toUpperCase(),
-      if (ratchet.trim().isNotEmpty) ratchet.trim().toUpperCase(),
-      if (bit.trim().isNotEmpty) bit.trim().toUpperCase(),
-    ];
-    return parts.join(' ').trim();
+    final cleanBlade = blade.trim().toUpperCase();
+    final cleanRatchet = ratchet.trim().toUpperCase();
+    final cleanBit = bit.trim().toUpperCase();
+    final ratchetAndBit = '$cleanRatchet$cleanBit';
+
+    if (cleanBlade.isEmpty) {
+      return ratchetAndBit;
+    }
+    if (ratchetAndBit.isEmpty) {
+      return cleanBlade;
+    }
+    return '$cleanBlade $ratchetAndBit'.trim().toUpperCase();
   }
 
   int get totalMatches => wins + losses + draws;
@@ -141,6 +172,7 @@ class Beyblade {
       'name': name,
       'type': type.name,
       'line': line.code,
+      'spinDirection': spinDirection.displayName,
       'color_hex': colorHex,
       'image_path': imagePath,
       'blade': blade,
@@ -175,11 +207,14 @@ class Beyblade {
   factory Beyblade.fromMap(Map<String, Object?> map) {
     final rawImagePath = map['image_path'] as String?;
     final rawColorHex = map['color_hex'] as String?;
+    final rawSpin =
+        (map['spinDirection'] as String?) ?? (map['spin_direction'] as String?);
     return Beyblade(
       id: map['id'] as int?,
       name: (map['name'] as String?) ?? '',
       type: BeybladeType.fromString((map['type'] as String?) ?? 'balance'),
       line: BeybladeLine.fromString(map['line'] as String?),
+      spinDirection: SpinDirection.fromString(rawSpin),
       colorHex: (rawColorHex != null && rawColorHex.trim().isNotEmpty)
           ? rawColorHex.trim().toUpperCase()
           : defaultColorHex,
@@ -213,6 +248,7 @@ class Beyblade {
     String? name,
     BeybladeType? type,
     BeybladeLine? line,
+    SpinDirection? spinDirection,
     String? colorHex,
     String? imagePath,
     bool clearImagePath = false,
@@ -241,6 +277,7 @@ class Beyblade {
       name: name ?? this.name,
       type: type ?? this.type,
       line: line ?? this.line,
+      spinDirection: spinDirection ?? this.spinDirection,
       colorHex: colorHex ?? this.colorHex,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       blade: blade ?? this.blade,
@@ -273,6 +310,7 @@ class Beyblade {
         other.name == name &&
         other.type == type &&
         other.line == line &&
+        other.spinDirection == spinDirection &&
         other.colorHex == colorHex &&
         other.imagePath == imagePath &&
         other.blade == blade &&
@@ -302,6 +340,7 @@ class Beyblade {
         name,
         type,
         line,
+        spinDirection,
         colorHex,
         imagePath,
         blade,

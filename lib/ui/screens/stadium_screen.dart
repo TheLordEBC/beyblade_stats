@@ -1072,26 +1072,33 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: lineColor.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(
-                              color: lineColor.withValues(alpha: 0.55),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            AppTheme.buildSpinBadge(beyblade.spinDirection),
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: lineColor.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: lineColor.withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Text(
+                                beyblade.line.code,
+                                style: TextStyle(
+                                  color: lineColor,
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            beyblade.line.code,
-                            style: TextStyle(
-                              color: lineColor,
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
@@ -1495,13 +1502,20 @@ class _CombatantScorePanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    '$score/$targetPoints',
-                    style: const TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      AppTheme.buildSpinBadge(beyblade.spinDirection),
+                      const SizedBox(width: 5),
+                      Text(
+                        '$score/$targetPoints',
+                        style: const TextStyle(
+                          color: AppTheme.textMuted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

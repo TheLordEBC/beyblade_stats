@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -43,6 +43,7 @@ class DatabaseHelper {
         name TEXT NOT NULL,
         type TEXT NOT NULL,
         line TEXT NOT NULL DEFAULT 'BX',
+        spinDirection TEXT NOT NULL DEFAULT 'Derecha',
         color_hex TEXT NOT NULL DEFAULT '#1565C0',
         image_path TEXT,
         blade TEXT NOT NULL DEFAULT '',
@@ -125,6 +126,16 @@ class DatabaseHelper {
         await db.execute(
           "ALTER TABLE $tableBeyblades ADD COLUMN color_hex TEXT NOT NULL DEFAULT '#1565C0'",
         );
+        existingColumnNames.add('color_hex');
+      }
+    }
+
+    if (oldVersion < 4) {
+      if (!existingColumnNames.contains('spinDirection')) {
+        await db.execute(
+          "ALTER TABLE $tableBeyblades ADD COLUMN spinDirection TEXT DEFAULT 'Derecha'",
+        );
+        existingColumnNames.add('spinDirection');
       }
     }
   }

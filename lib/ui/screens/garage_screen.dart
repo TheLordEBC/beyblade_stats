@@ -418,6 +418,7 @@ class _EmptyGarageState extends StatelessWidget {
 class _BeybladeFormDraft {
   final BeybladeType type;
   final BeybladeLine line;
+  final SpinDirection spinDirection;
   final String colorHex;
   final String? imagePath;
   final String bladeText;
@@ -439,6 +440,7 @@ class _BeybladeFormDraft {
   const _BeybladeFormDraft({
     this.type = BeybladeType.attack,
     this.line = BeybladeLine.bx,
+    this.spinDirection = SpinDirection.right,
     this.colorHex = Beyblade.defaultColorHex,
     this.imagePath,
     this.bladeText = '',
@@ -474,6 +476,7 @@ class _BeybladeFormDraft {
     return _BeybladeFormDraft(
       type: bey.type,
       line: bey.line,
+      spinDirection: bey.spinDirection,
       colorHex: bey.colorHex,
       imagePath: bey.imagePath,
       bladeText: (bey.blade.isNotEmpty ? bey.blade : bey.name).toUpperCase(),
@@ -497,6 +500,7 @@ class _BeybladeFormDraft {
   _BeybladeFormDraft copyWith({
     BeybladeType? type,
     BeybladeLine? line,
+    SpinDirection? spinDirection,
     String? colorHex,
     String? imagePath,
     bool clearImagePath = false,
@@ -519,6 +523,7 @@ class _BeybladeFormDraft {
     return _BeybladeFormDraft(
       type: type ?? this.type,
       line: line ?? this.line,
+      spinDirection: spinDirection ?? this.spinDirection,
       colorHex: colorHex ?? this.colorHex,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       bladeText: bladeText ?? this.bladeText,
@@ -555,6 +560,10 @@ class _BeybladeFormDraftNotifier
 
   void setLine(BeybladeLine line) {
     state = state.copyWith(line: line);
+  }
+
+  void setSpinDirection(SpinDirection direction) {
+    state = state.copyWith(spinDirection: direction);
   }
 
   void setColorHex(String hex) {
@@ -766,6 +775,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
       name: generatedName,
       type: draft.type,
       line: draft.line,
+      spinDirection: draft.spinDirection,
       colorHex: draft.colorHex,
       imagePath: draft.imagePath,
       blade: _bladeController.text.trim().toUpperCase(),
@@ -1096,6 +1106,50 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   },
                 ),
                 const SizedBox(height: 16),
+                // Selector de Sentido de Giro (Derecha / Izquierda)
+                const Text(
+                  'Sentido de Giro',
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<SpinDirection>(
+                  showSelectedIcon: false,
+                  segments: <ButtonSegment<SpinDirection>>[
+                    ButtonSegment<SpinDirection>(
+                      value: SpinDirection.right,
+                      icon: const Icon(Icons.rotate_right_rounded, size: 18),
+                      label: Text(
+                        'Giro ${SpinDirection.right.displayName} (R)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    ButtonSegment<SpinDirection>(
+                      value: SpinDirection.left,
+                      icon: const Icon(Icons.rotate_left_rounded, size: 18),
+                      label: Text(
+                        'Giro ${SpinDirection.left.displayName} (L)',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                  selected: <SpinDirection>{draft.spinDirection},
+                  onSelectionChanged: (selection) {
+                    if (selection.isEmpty) return;
+                    HapticFeedback.selectionClick();
+                    draftNotifier.setSpinDirection(selection.first);
+                  },
+                ),
+                const SizedBox(height: 16),
                 const Text(
                   'Tipo de Combate',
                   style: TextStyle(
@@ -1213,14 +1267,14 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   ),
                   partNameField: TextFormField(
                     controller: _ratchetController,
-                    textCapitalization: TextCapitalization.characters,
+                    keyboardType: TextInputType.number,
                     inputFormatters: const <TextInputFormatter>[
-                      UpperCaseTextFormatter(),
+                      RatchetFormatter(),
                     ],
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Código del Trinquete (Ratchet)',
-                      hintText: 'EJ. 3-60 / 5-60 / 9-60',
+                      hintText: 'EJ. 3-60 / 7-55 / 9-80',
                     ),
                   ),
                   sliders: <Widget>[

@@ -20,6 +20,53 @@ class UpperCaseTextFormatter extends TextInputFormatter {
   }
 }
 
+class RatchetFormatter extends TextInputFormatter {
+  const RatchetFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var digitsOnly = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.length > 3) {
+      digitsOnly = digitsOnly.substring(0, 3);
+    }
+
+    if (digitsOnly.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    // Si el usuario acaba de borrar el guion en "X-" (oldValue era "X-" y newValue es "X"),
+    // vaciamos el primer dígito para que no se trabe al borrar.
+    if (oldValue.text.endsWith('-') &&
+        newValue.text.length == oldValue.text.length - 1 &&
+        !newValue.text.contains('-') &&
+        digitsOnly.length == 1) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    final String formatted;
+    if (digitsOnly.length == 1) {
+      formatted = '$digitsOnly-';
+    } else {
+      formatted = '${digitsOnly.substring(0, 1)}-${digitsOnly.substring(1)}';
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+      composing: TextRange.empty,
+    );
+  }
+}
+
 class BeyColorOption {
   final String label;
   final String hex;
@@ -174,6 +221,50 @@ class AppTheme {
     return TypeIcon(
       type: type,
       size: size,
+    );
+  }
+
+  static Widget buildSpinBadge(
+    SpinDirection spinDirection, {
+    bool showFullLabel = false,
+  }) {
+    final isRight = spinDirection == SpinDirection.right;
+    final badgeColor = isRight ? electricBlue : cyberPurple;
+    final iconData =
+        isRight ? Icons.rotate_right_rounded : Icons.rotate_left_rounded;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: badgeColor.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: badgeColor.withValues(alpha: 0.55),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            iconData,
+            size: 11,
+            color: badgeColor,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            showFullLabel
+                ? spinDirection.displayName.toUpperCase()
+                : spinDirection.shortCode,
+            style: TextStyle(
+              color: badgeColor,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
