@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../models/beyblade.dart';
+import '../theme/app_theme.dart';
+
+class BeybladeCard extends StatelessWidget {
+  final Beyblade beyblade;
+  final VoidCallback? onTap;
+  final VoidCallback? onDelete;
+
+  const BeybladeCard({
+    super.key,
+    required this.beyblade,
+    this.onTap,
+    this.onDelete,
+  });
+
+  String _buildPartsLine() {
+    final parts = <String>[
+      if (beyblade.blade.trim().isNotEmpty) beyblade.blade.trim(),
+      if (beyblade.ratchet.trim().isNotEmpty) beyblade.ratchet.trim(),
+      if (beyblade.bit.trim().isNotEmpty) beyblade.bit.trim(),
+    ];
+    if (parts.isEmpty) {
+      return 'Combo sin piezas especificadas';
+    }
+    return parts.join(' • ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final typeColor = AppTheme.colorForType(beyblade.type);
+    final typeIcon = AppTheme.iconForType(beyblade.type);
+    final winRateClamped = (beyblade.winRate / 100.0).clamp(0.0, 1.0);
+    final winRateText = '${beyblade.winRate.toStringAsFixed(1)}%';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: typeColor.withValues(alpha: 0.28),
+          width: 1,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTap!();
+                },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: typeColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: typeColor.withValues(alpha: 0.4),
+                          width: 1,
+                        ),
+                      ),
+                      child: Icon(
+                        typeIcon,
+                        color: typeColor,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            beyblade.name,
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _buildPartsLine(),
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: typeColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: typeColor.withValues(alpha: 0.45),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        beyblade.type.labelEs.toUpperCase(),
+                        style: TextStyle(
+                          color: typeColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                    if (onDelete != null) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          onDelete!();
+                        },
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                          color: AppTheme.textMuted,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Eliminar Beyblade',
+                      ),
+                    ],
+                  ],
+                ),
+                if (beyblade.notes.trim().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    beyblade.notes.trim(),
+                    style: const TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        _RecordPill(
+                          label: 'W',
+                          value: beyblade.wins,
+                          color: AppTheme.emeraldGreen,
+                        ),
+                        const SizedBox(width: 6),
+                        _RecordPill(
+                          label: 'L',
+                          value: beyblade.losses,
+                          color: AppTheme.neonOrange,
+                        ),
+                        const SizedBox(width: 6),
+                        _RecordPill(
+                          label: 'D',
+                          value: beyblade.draws,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: <Widget>[
+                        const Text(
+                          'WIN RATE',
+                          style: TextStyle(
+                            color: AppTheme.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          winRateText,
+                          style: TextStyle(
+                            color: beyblade.totalMatches == 0
+                                ? AppTheme.textSecondary
+                                : typeColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: winRateClamped),
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedValue, _) {
+                      return LinearProgressIndicator(
+                        value: animatedValue,
+                        minHeight: 7,
+                        backgroundColor: AppTheme.background,
+                        valueColor: AlwaysStoppedAnimation<Color>(typeColor),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordPill extends StatelessWidget {
+  final String label;
+  final int value;
+  final Color color;
+
+  const _RecordPill({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppTheme.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: color.withValues(alpha: 0.35),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '$label:',
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '$value',
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
