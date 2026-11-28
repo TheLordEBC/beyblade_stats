@@ -705,6 +705,18 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
   }
 
   void _onPartTextChanged() {
+    final ratchetRaw = _ratchetController.text.trim();
+    int? autoRatchetHeight;
+    if (ratchetRaw.contains('-')) {
+      final afterDash = ratchetRaw.split('-').last.trim();
+      if (afterDash.isNotEmpty) {
+        final parsedHeight = int.tryParse(afterDash);
+        if (parsedHeight != null) {
+          autoRatchetHeight = parsedHeight.clamp(0, 100);
+        }
+      }
+    }
+
     final newAutoName = Beyblade.buildAutoName(
       blade: _bladeController.text,
       ratchet: _ratchetController.text,
@@ -714,11 +726,15 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
       _autoNameController.text = newAutoName;
     }
     if (mounted) {
-      ref.read(_beybladeFormDraftProvider.notifier).setPartTexts(
-            bladeText: _bladeController.text,
-            ratchetText: _ratchetController.text,
-            bitText: _bitController.text,
-          );
+      final draftNotifier = ref.read(_beybladeFormDraftProvider.notifier);
+      draftNotifier.setPartTexts(
+        bladeText: _bladeController.text,
+        ratchetText: _ratchetController.text,
+        bitText: _bitController.text,
+      );
+      if (autoRatchetHeight != null) {
+        draftNotifier.updateStats(ratchetHeight: autoRatchetHeight);
+      }
     }
   }
 
@@ -1287,15 +1303,10 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                // 2. Sección Trinquete (Ratchet) - Sin selector de tipo
+                // 2. Sección Trinquete (Ratchet) - Sin selector de tipo ni icono
                 _PartStatsSectionCard(
                   title: '2. Trinquete (Ratchet)',
                   accentColor: AppTheme.defenseTypeGreen,
-                  leadingIcon: const Icon(
-                    Icons.settings_suggest_rounded,
-                    size: 18,
-                    color: AppTheme.defenseTypeGreen,
-                  ),
                   partNameField: TextFormField(
                     controller: _ratchetController,
                     keyboardType: TextInputType.number,
@@ -1566,7 +1577,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
 class _PartStatsSectionCard extends StatelessWidget {
   final String title;
   final Color accentColor;
-  final Widget leadingIcon;
+  final Widget? leadingIcon;
   final Widget? typeSelector;
   final Widget partNameField;
   final List<Widget> sliders;
@@ -1574,7 +1585,7 @@ class _PartStatsSectionCard extends StatelessWidget {
   const _PartStatsSectionCard({
     required this.title,
     required this.accentColor,
-    required this.leadingIcon,
+    this.leadingIcon,
     this.typeSelector,
     required this.partNameField,
     required this.sliders,
@@ -1597,8 +1608,10 @@ class _PartStatsSectionCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              leadingIcon,
-              const SizedBox(width: 8),
+              if (leadingIcon != null) ...<Widget>[
+                leadingIcon!,
+                const SizedBox(width: 8),
+              ],
               Text(
                 title,
                 style: TextStyle(
@@ -1640,21 +1653,32 @@ class _StatSliderRow extends StatefulWidget {
 class _StatSliderRowState extends State<_StatSliderRow> {
   late final TextEditingController _numController;
   final FocusNode _focusNode = FocusNode();
+  late int _valueBeforeFocus;
 
   @override
   void initState() {
     super.initState();
+    _valueBeforeFocus = widget.value.clamp(0, 100);
     _numController = TextEditingController(
-      text: '${widget.value.clamp(0, 100)}',
+      text: '$_valueBeforeFocus',
     );
     _focusNode.addListener(_handleFocusChange);
   }
 
   void _handleFocusChange() {
-    if (!_focusNode.hasFocus) {
-      final clamped = widget.value.clamp(0, 100);
-      if (_numController.text != '$clamped') {
-        _numController.text = '$clamped';
+    if (_focusNode.hasFocus) {
+      _valueBeforeFocus = widget.value.clamp(0, 100);
+      _numController.clear();
+    } else {
+      if (_numController.text.trim().isEmpty) {
+        final restored = _valueBeforeFocus.clamp(0, 100);
+        _numController.text = '$restored';
+        widget.onChanged(restored);
+      } else {
+        final clamped = widget.value.clamp(0, 100);
+        if (_numController.text != '$clamped') {
+          _numController.text = '$clamped';
+        }
       }
     }
   }
@@ -1678,7 +1702,6 @@ class _StatSliderRowState extends State<_StatSliderRow> {
 
   void _onNumberTyped(String raw) {
     if (raw.trim().isEmpty) {
-      widget.onChanged(0);
       return;
     }
     final parsed = int.tryParse(raw) ?? 0;
@@ -1692,9 +1715,26 @@ class _StatSliderRowState extends State<_StatSliderRow> {
     widget.onChanged(clamped);
   }
 
+  void _stepValue(int delta) {
+    final current = widget.value.clamp(0, 100);
+    final updated = (current + delta).clamp(0, 100);
+    if (updated == current && _numController.text == '$updated') return;
+
+    HapticFeedback.selectionClick();
+    _valueBeforeFocus = updated;
+    _numController.value = TextEditingValue(
+      text: '$updated',
+      selection: TextSelection.collapsed(offset: '$updated'.length),
+    );
+    widget.onChanged(updated);
+  }
+
   @override
   Widget build(BuildContext context) {
     final clamped = widget.value.clamp(0, 100);
+    final canDecrement = clamped > 0;
+    final canIncrement = clamped < 100;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -1719,6 +1759,9 @@ class _StatSliderRowState extends State<_StatSliderRow> {
                     thumbColor: widget.color,
                     overlayColor: widget.color.withValues(alpha: 0.16),
                     trackHeight: 4,
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
                   ),
                   child: Slider(
                     value: clamped.toDouble(),
@@ -1727,6 +1770,7 @@ class _StatSliderRowState extends State<_StatSliderRow> {
                     divisions: 100,
                     onChanged: (newVal) {
                       final rounded = newVal.round().clamp(0, 100);
+                      _valueBeforeFocus = rounded;
                       if (_numController.text != '$rounded') {
                         _numController.value = TextEditingValue(
                           text: '$rounded',
@@ -1740,9 +1784,23 @@ class _StatSliderRowState extends State<_StatSliderRow> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              _CompactStepButton(
+                icon: Icons.remove_rounded,
+                color: widget.color,
+                enabled: canDecrement,
+                onTap: () => _stepValue(-1),
+              ),
+              const SizedBox(width: 4),
+              _CompactStepButton(
+                icon: Icons.add_rounded,
+                color: widget.color,
+                enabled: canIncrement,
+                onTap: () => _stepValue(1),
+              ),
+              const SizedBox(width: 6),
               SizedBox(
-                width: 58,
+                width: 52,
                 child: TextField(
                   controller: _numController,
                   focusNode: _focusNode,
@@ -1762,7 +1820,7 @@ class _StatSliderRowState extends State<_StatSliderRow> {
                     filled: true,
                     fillColor: AppTheme.surface,
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 6,
+                      horizontal: 4,
                       vertical: 8,
                     ),
                     enabledBorder: OutlineInputBorder(
@@ -1780,12 +1838,64 @@ class _StatSliderRowState extends State<_StatSliderRow> {
                       ),
                     ),
                   ),
+                  onTap: () {
+                    if (_numController.text.isNotEmpty) {
+                      _valueBeforeFocus = widget.value.clamp(0, 100);
+                      _numController.clear();
+                    }
+                  },
                   onChanged: _onNumberTyped,
                 ),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CompactStepButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _CompactStepButton({
+    required this.icon,
+    required this.color,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 28,
+      height: 28,
+      child: Material(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: enabled ? onTap : null,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: enabled
+                    ? color.withValues(alpha: 0.5)
+                    : AppTheme.borderSubtle,
+                width: 1,
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: enabled ? color : AppTheme.textMuted,
+            ),
+          ),
+        ),
       ),
     );
   }

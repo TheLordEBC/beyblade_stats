@@ -287,11 +287,6 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.ratchetHeight.toDouble(),
                         rightValue: bey2.ratchetHeight.toDouble(),
                         maxScale: 100,
-                        leadingIcon: const Icon(
-                          Icons.height_rounded,
-                          size: 14,
-                          color: AppTheme.textMuted,
-                        ),
                       ),
                       const SizedBox(height: 16),
                       _HeadToHeadMetricRow(
@@ -545,7 +540,6 @@ class _CompareBeyHeaderCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Row(
                   children: <Widget>[
-                    const SizedBox(width: 20),
                     const Text(
                       'RATCHET:',
                       style: TextStyle(
@@ -625,7 +619,7 @@ class _HeadToHeadMetricRow extends StatelessWidget {
   final double rightValue;
   final double maxScale;
   final bool isPercentage;
-  final Widget leadingIcon;
+  final Widget? leadingIcon;
 
   const _HeadToHeadMetricRow({
     required this.label,
@@ -633,7 +627,7 @@ class _HeadToHeadMetricRow extends StatelessWidget {
     required this.rightValue,
     required this.maxScale,
     this.isPercentage = false,
-    required this.leadingIcon,
+    this.leadingIcon,
   });
 
   static const Color _winnerColor = AppTheme.emeraldGreen;
@@ -676,8 +670,10 @@ class _HeadToHeadMetricRow extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                leadingIcon,
-                const SizedBox(width: 5),
+                if (leadingIcon != null) ...<Widget>[
+                  leadingIcon!,
+                  const SizedBox(width: 5),
+                ],
                 Text(
                   label,
                   style: const TextStyle(
