@@ -111,8 +111,9 @@ class BeybladeCard extends StatelessWidget {
                   onTap!();
                 },
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
@@ -263,7 +264,7 @@ class BeybladeCard extends StatelessWidget {
                           label: 'ATQ TOTAL',
                           value: beyblade.totalAttack,
                           maxReference: 300,
-                          color: AppTheme.neonOrange,
+                          color: AppTheme.attackTypeBlue,
                           typeForAsset: BeybladeType.attack,
                         ),
                       ),
@@ -278,7 +279,7 @@ class BeybladeCard extends StatelessWidget {
                           label: 'DEF TOTAL',
                           value: beyblade.totalDefense,
                           maxReference: 300,
-                          color: AppTheme.electricBlue,
+                          color: AppTheme.defenseTypeGreen,
                           typeForAsset: BeybladeType.defense,
                         ),
                       ),
@@ -293,7 +294,7 @@ class BeybladeCard extends StatelessWidget {
                           label: 'RES TOTAL',
                           value: beyblade.totalStamina,
                           maxReference: 300,
-                          color: AppTheme.emeraldGreen,
+                          color: AppTheme.staminaTypeYellow,
                           typeForAsset: BeybladeType.stamina,
                         ),
                       ),
@@ -409,6 +410,7 @@ class _TotalStatBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = (value / maxReference).clamp(0.0, 1.0);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Row(

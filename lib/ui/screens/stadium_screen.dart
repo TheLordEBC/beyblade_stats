@@ -262,6 +262,7 @@ class StadiumScreen extends ConsumerWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       builder: (sheetContext) {
         return _BitBeastPickerModal(
@@ -335,103 +336,107 @@ class StadiumScreen extends ConsumerWidget {
               ),
             ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                '${winnerBey.name} alcanzó la meta de ${battleState.targetPoints} puntos.',
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 14,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '${winnerBey.name} alcanzó la meta de ${battleState.targetPoints} puntos.',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 14,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: AppTheme.background,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            bey1.name,
-                            style: TextStyle(
-                              color: winnerId == bey1.id
-                                  ? bey1Color
-                                  : AppTheme.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.background,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              bey1.name,
+                              style: TextStyle(
+                                color: winnerId == bey1.id
+                                    ? bey1Color
+                                    : AppTheme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${battleState.score1} pts',
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
+                            const SizedBox(height: 4),
+                            Text(
+                              '${battleState.score1} pts',
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        'VS',
-                        style: TextStyle(
-                          color: AppTheme.textMuted,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
+                          ],
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Text(
-                            bey2.name,
-                            style: TextStyle(
-                              color: winnerId == bey2.id
-                                  ? bey2Color
-                                  : AppTheme.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.right,
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'VS',
+                          style: TextStyle(
+                            color: AppTheme.textMuted,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${battleState.score2} pts',
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: <Widget>[
+                            Text(
+                              bey2.name,
+                              style: TextStyle(
+                                color: winnerId == bey2.id
+                                    ? bey2Color
+                                    : AppTheme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${battleState.score2} pts',
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: <Widget>[
             TextButton(
@@ -543,35 +548,41 @@ class StadiumScreen extends ConsumerWidget {
               borderRadius: BorderRadius.circular(7),
               child: Image.asset(
                 AppTheme.appLogoAsset,
-                width: 26,
-                height: 26,
-                fit: BoxFit.cover,
+                width: 24,
+                height: 24,
+                fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Icon(
                   Icons.bolt_rounded,
                   color: AppTheme.neonOrange,
-                  size: 26,
+                  size: 24,
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            const Text('Estadio Beyblade'),
+            const Flexible(
+              child: Text(
+                'Estadio',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 12),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 const Text(
                   'META:',
                   style: TextStyle(
                     color: AppTheme.textMuted,
-                    fontSize: 11,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+                    letterSpacing: 0.5,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 for (final pts in _targetOptions) ...<Widget>[
                   _TargetPointChip(
                     points: pts,
@@ -618,302 +629,338 @@ class StadiumScreen extends ConsumerWidget {
               : null;
 
           return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-              child: Column(
-                children: <Widget>[
-                  // Selector Visual con Fotos de Avatar / Bestia Bit
-                  Row(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompactHeight = constraints.maxHeight < 560;
+
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    isCompactHeight ? 4 : 6,
+                    12,
+                    isCompactHeight ? 8 : 12,
+                  ),
+                  child: Column(
                     children: <Widget>[
-                      Expanded(
-                        child: _BitBeastAvatarSelectorCard(
-                          playerLabel: 'BLADER 1',
-                          beyblade: bey1,
-                          accentColor: bey1Accent,
-                          onTap: () => _openBitBeastPickerModal(
-                            context: context,
-                            playerNumber: 1,
-                            beyblades: beyblades,
-                            selectedId: bey1.id,
-                            opponentId: bey2.id,
-                            onSelected: (id) {
-                              ref
-                                  .read(stadiumBattleProvider.notifier)
-                                  .selectBeyblade1(id);
-                            },
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppTheme.borderSubtle),
-                          ),
-                          child: const Text(
-                            'VS',
-                            style: TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: _BitBeastAvatarSelectorCard(
+                              playerLabel: 'BLADER 1',
+                              beyblade: bey1,
+                              accentColor: bey1Accent,
+                              isCompact: isCompactHeight,
+                              onTap: () => _openBitBeastPickerModal(
+                                context: context,
+                                playerNumber: 1,
+                                beyblades: beyblades,
+                                selectedId: bey1.id,
+                                opponentId: bey2.id,
+                                onSelected: (id) {
+                                  ref
+                                      .read(stadiumBattleProvider.notifier)
+                                      .selectBeyblade1(id);
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                      Expanded(
-                        child: _BitBeastAvatarSelectorCard(
-                          playerLabel: 'BLADER 2',
-                          beyblade: bey2,
-                          accentColor: bey2Accent,
-                          onTap: () => _openBitBeastPickerModal(
-                            context: context,
-                            playerNumber: 2,
-                            beyblades: beyblades,
-                            selectedId: bey2.id,
-                            opponentId: bey1.id,
-                            onSelected: (id) {
-                              ref
-                                  .read(stadiumBattleProvider.notifier)
-                                  .selectBeyblade2(id);
-                            },
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _CombatantScorePanel(
-                            playerNumber: 1,
-                            beyblade: bey1,
-                            score: battleState.score1,
-                            targetPoints: battleState.targetPoints,
-                            panelAccent: bey1Accent,
-                            onScoreFinish: (finishType) {
-                              HapticFeedback.mediumImpact();
-                              ref
-                                  .read(stadiumBattleProvider.notifier)
-                                  .addPoints(1, finishType);
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _CombatantScorePanel(
-                            playerNumber: 2,
-                            beyblade: bey2,
-                            score: battleState.score2,
-                            targetPoints: battleState.targetPoints,
-                            panelAccent: bey2Accent,
-                            onScoreFinish: (finishType) {
-                              HapticFeedback.mediumImpact();
-                              ref
-                                  .read(stadiumBattleProvider.notifier)
-                                  .addPoints(2, finishType);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: Column(
-                      children: <Widget>[
-                        if (lastAction != null) ...<Widget>[
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: <Widget>[
-                              const Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 15,
-                                color: AppTheme.electricBlue,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 5,
                               ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'Último punto: ${lastAction.playerNumber == 1 ? bey1.name : bey2.name} (${lastAction.finishType.buttonLabel})',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              decoration: BoxDecoration(
+                                color: AppTheme.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: AppTheme.borderSubtle),
+                              ),
+                              child: const Text(
+                                'VS',
+                                style: TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.8,
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                          const SizedBox(height: 10),
+                          Expanded(
+                            child: _BitBeastAvatarSelectorCard(
+                              playerLabel: 'BLADER 2',
+                              beyblade: bey2,
+                              accentColor: bey2Accent,
+                              isCompact: isCompactHeight,
+                              onTap: () => _openBitBeastPickerModal(
+                                context: context,
+                                playerNumber: 2,
+                                beyblades: beyblades,
+                                selectedId: bey2.id,
+                                opponentId: bey1.id,
+                                onSelected: (id) {
+                                  ref
+                                      .read(stadiumBattleProvider.notifier)
+                                      .selectBeyblade2(id);
+                                },
+                              ),
+                            ),
+                          ),
                         ],
-                        Row(
+                      ),
+                      SizedBox(height: isCompactHeight ? 8 : 10),
+                      Expanded(
+                        child: Row(
                           children: <Widget>[
                             Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppTheme.textPrimary,
-                                  side: const BorderSide(
-                                    color: AppTheme.borderSubtle,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: battleState.actionHistory.isEmpty
-                                    ? null
-                                    : () {
-                                        HapticFeedback.mediumImpact();
-                                        ref
-                                            .read(
-                                              stadiumBattleProvider.notifier,
-                                            )
-                                            .undoLastPoint();
-                                      },
-                                icon: const Icon(Icons.undo_rounded, size: 18),
-                                label: const Text(
-                                  'Deshacer',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
+                              child: _CombatantScorePanel(
+                                playerNumber: 1,
+                                beyblade: bey1,
+                                score: battleState.score1,
+                                targetPoints: battleState.targetPoints,
+                                panelAccent: bey1Accent,
+                                onScoreFinish: (finishType) {
+                                  HapticFeedback.mediumImpact();
+                                  ref
+                                      .read(stadiumBattleProvider.notifier)
+                                      .addPoints(1, finishType);
+                                },
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppTheme.neonOrange,
-                                  side: BorderSide(
-                                    color: AppTheme.neonOrange.withValues(
-                                      alpha: 0.45,
-                                    ),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: (battleState.score1 == 0 &&
-                                        battleState.score2 == 0)
-                                    ? null
-                                    : () {
-                                        HapticFeedback.mediumImpact();
-                                        ref
-                                            .read(
-                                              stadiumBattleProvider.notifier,
-                                            )
-                                            .resetScoreboard();
-                                      },
-                                icon: const Icon(
-                                  Icons.restart_alt_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text(
-                                  'Reiniciar',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ),
-                            if (battleState.score1 > 0 ||
-                                battleState.score2 > 0) ...<Widget>[
-                              const SizedBox(width: 10),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.emeraldGreen,
-                                  foregroundColor: const Color(0xFF031811),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: () async {
-                                  final id1 = bey1.id;
-                                  final id2 = bey2.id;
-                                  if (id1 == null || id2 == null) return;
-
+                              child: _CombatantScorePanel(
+                                playerNumber: 2,
+                                beyblade: bey2,
+                                score: battleState.score2,
+                                targetPoints: battleState.targetPoints,
+                                panelAccent: bey2Accent,
+                                onScoreFinish: (finishType) {
                                   HapticFeedback.mediumImpact();
-                                  final int? manualWinnerId =
-                                      battleState.score1 > battleState.score2
-                                          ? id1
-                                          : (battleState.score2 >
-                                                  battleState.score1
-                                              ? id2
-                                              : null);
-
-                                  final record = BattleRecord(
-                                    beyblade1Id: id1,
-                                    beyblade2Id: id2,
-                                    beyblade1Name: bey1.name,
-                                    beyblade2Name: bey2.name,
-                                    score1: battleState.score1,
-                                    score2: battleState.score2,
-                                    winnerId: manualWinnerId,
-                                    timestamp: DateTime.now(),
-                                  );
-
-                                  await ref
-                                      .read(battleHistoryProvider.notifier)
-                                      .recordBattle(record);
                                   ref
                                       .read(stadiumBattleProvider.notifier)
-                                      .resetScoreboard();
-
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        backgroundColor:
-                                            AppTheme.surfaceElevated,
-                                        behavior: SnackBarBehavior.floating,
-                                        content: Text(
-                                          'Batalla guardada en el historial.',
-                                          style: TextStyle(
-                                            color: AppTheme.textPrimary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }
+                                      .addPoints(2, finishType);
                                 },
-                                icon: const Icon(Icons.save_rounded, size: 18),
-                                label: const Text(
-                                  'Guardar',
-                                  style: TextStyle(fontWeight: FontWeight.w800),
-                                ),
                               ),
-                            ],
+                            ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      SizedBox(height: isCompactHeight ? 8 : 10),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: isCompactHeight ? 8 : 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.borderSubtle),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            if (lastAction != null) ...<Widget>[
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  const Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 14,
+                                    color: AppTheme.electricBlue,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Último: ${lastAction.playerNumber == 1 ? bey1.name : bey2.name} (${lastAction.finishType.buttonLabel})',
+                                      style: const TextStyle(
+                                        color: AppTheme.textSecondary,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.textPrimary,
+                                      side: const BorderSide(
+                                        color: AppTheme.borderSubtle,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: battleState.actionHistory.isEmpty
+                                        ? null
+                                        : () {
+                                            HapticFeedback.mediumImpact();
+                                            ref
+                                                .read(
+                                                  stadiumBattleProvider
+                                                      .notifier,
+                                                )
+                                                .undoLastPoint();
+                                          },
+                                    icon: const Icon(
+                                      Icons.undo_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'Deshacer',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: AppTheme.neonOrange,
+                                      side: BorderSide(
+                                        color: AppTheme.neonOrange.withValues(
+                                          alpha: 0.45,
+                                        ),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: (battleState.score1 == 0 &&
+                                            battleState.score2 == 0)
+                                        ? null
+                                        : () {
+                                            HapticFeedback.mediumImpact();
+                                            ref
+                                                .read(
+                                                  stadiumBattleProvider
+                                                      .notifier,
+                                                )
+                                                .resetScoreboard();
+                                          },
+                                    icon: const Icon(
+                                      Icons.restart_alt_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'Reiniciar',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (battleState.score1 > 0 ||
+                                    battleState.score2 > 0) ...<Widget>[
+                                  const SizedBox(width: 8),
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppTheme.emeraldGreen,
+                                      foregroundColor: const Color(0xFF031811),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    onPressed: () async {
+                                      final id1 = bey1.id;
+                                      final id2 = bey2.id;
+                                      if (id1 == null || id2 == null) return;
+
+                                      HapticFeedback.mediumImpact();
+                                      final int? manualWinnerId =
+                                          battleState.score1 >
+                                                  battleState.score2
+                                              ? id1
+                                              : (battleState.score2 >
+                                                      battleState.score1
+                                                  ? id2
+                                                  : null);
+
+                                      final record = BattleRecord(
+                                        beyblade1Id: id1,
+                                        beyblade2Id: id2,
+                                        beyblade1Name: bey1.name,
+                                        beyblade2Name: bey2.name,
+                                        score1: battleState.score1,
+                                        score2: battleState.score2,
+                                        winnerId: manualWinnerId,
+                                        timestamp: DateTime.now(),
+                                      );
+
+                                      await ref
+                                          .read(battleHistoryProvider.notifier)
+                                          .recordBattle(record);
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .resetScoreboard();
+
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            backgroundColor:
+                                                AppTheme.surfaceElevated,
+                                            behavior: SnackBarBehavior.floating,
+                                            content: Text(
+                                              'Batalla guardada en el historial.',
+                                              style: TextStyle(
+                                                color: AppTheme.textPrimary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.save_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'Guardar',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
           );
         },
@@ -935,12 +982,14 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
   final String playerLabel;
   final Beyblade beyblade;
   final Color accentColor;
+  final bool isCompact;
   final VoidCallback onTap;
 
   const _BitBeastAvatarSelectorCard({
     required this.playerLabel,
     required this.beyblade,
     required this.accentColor,
+    required this.isCompact,
     required this.onTap,
   });
 
@@ -950,47 +999,42 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
     final hasValidPhoto = beyblade.imagePath != null &&
         beyblade.imagePath!.trim().isNotEmpty &&
         File(beyblade.imagePath!).existsSync();
+    final avatarSize = isCompact ? 42.0 : 50.0;
 
     return Material(
       color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(isCompact ? 8 : 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: accentColor.withValues(alpha: 0.75),
-              width: 1.5,
+              width: 1.4,
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: accentColor.withValues(alpha: 0.2),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
+                color: accentColor.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
           child: Row(
             children: <Widget>[
               Container(
-                width: 54,
-                height: 54,
+                width: avatarSize,
+                height: avatarSize,
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: accentColor,
-                    width: 2,
+                    width: 1.8,
                   ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.4),
-                      blurRadius: 10,
-                    ),
-                  ],
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: hasValidPhoto
@@ -1001,26 +1045,31 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                     : Center(
                         child: AppTheme.buildTypeIcon(
                           beyblade.type,
-                          size: 28,
+                          size: isCompact ? 22 : 24,
                           color: accentColor,
                         ),
                       ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Text(
-                          playerLabel,
-                          style: TextStyle(
-                            color: accentColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.7,
+                        Flexible(
+                          child: Text(
+                            playerLabel,
+                            style: TextStyle(
+                              color: accentColor,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Container(
@@ -1039,39 +1088,43 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                             beyblade.line.code,
                             style: TextStyle(
                               color: lineColor,
-                              fontSize: 9,
+                              fontSize: 8.5,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       beyblade.name,
                       style: const TextStyle(
                         color: AppTheme.textPrimary,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Row(
                       children: <Widget>[
-                        const Text(
-                          'Cambiar Bey',
-                          style: TextStyle(
-                            color: AppTheme.textMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                        const Flexible(
+                          child: Text(
+                            'Cambiar',
+                            style: TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 2),
                         Icon(
                           Icons.swap_horiz_rounded,
-                          size: 13,
+                          size: 12,
                           color: accentColor,
                         ),
                       ],
@@ -1108,190 +1161,196 @@ class _BitBeastPickerModal extends StatelessWidget {
         .where((b) => b.id != null && b.id != opponentId)
         .toList();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.borderSubtle,
-                borderRadius: BorderRadius.circular(999),
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.68,
+      minChildSize: 0.45,
+      maxChildSize: 0.9,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Elegir Bestia Bit • Blader $playerNumber',
-            style: const TextStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Toca un Beyblade para enviarlo al Estadio con su color de combate.',
-            style: TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.55,
-            ),
-            child: GridView.builder(
-              shrinkWrap: true,
-              itemCount: availableBeyblades.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.92,
+              const SizedBox(height: 14),
+              Text(
+                'Elegir Bestia Bit • Blader $playerNumber',
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              itemBuilder: (context, index) {
-                final bey = availableBeyblades[index];
-                final isSelected = bey.id == selectedId;
-                final beyAccent = AppTheme.accentForBeyblade(bey);
-                final lineColor = AppTheme.colorForLine(bey.line);
-                final hasPhoto = bey.imagePath != null &&
-                    bey.imagePath!.trim().isNotEmpty &&
-                    File(bey.imagePath!).existsSync();
+              const SizedBox(height: 4),
+              const Text(
+                'Toca un Beyblade para enviarlo al Estadio con su color de combate.',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: GridView.builder(
+                  controller: scrollController,
+                  itemCount: availableBeyblades.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.9,
+                  ),
+                  itemBuilder: (context, index) {
+                    final bey = availableBeyblades[index];
+                    final isSelected = bey.id == selectedId;
+                    final beyAccent = AppTheme.accentForBeyblade(bey);
+                    final lineColor = AppTheme.colorForLine(bey.line);
+                    final hasPhoto = bey.imagePath != null &&
+                        bey.imagePath!.trim().isNotEmpty &&
+                        File(bey.imagePath!).existsSync();
 
-                return Material(
-                  color: AppTheme.background,
-                  borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onSelected(bey.id!);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
+                    return Material(
+                      color: AppTheme.background,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: isSelected
-                              ? beyAccent
-                              : beyAccent.withValues(alpha: 0.45),
-                          width: isSelected ? 2.4 : 1.2,
-                        ),
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: beyAccent.withValues(
-                              alpha: isSelected ? 0.35 : 0.12,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onSelected(bey.id!);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isSelected
+                                  ? beyAccent
+                                  : beyAccent.withValues(alpha: 0.45),
+                              width: isSelected ? 2.2 : 1.2,
                             ),
-                            blurRadius: isSelected ? 16 : 8,
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Expanded(
-                            child: Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: beyAccent.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: beyAccent.withValues(alpha: 0.8),
-                                  width: 1.5,
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: hasPhoto
-                                  ? Image.file(
-                                      File(bey.imagePath!),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: <Widget>[
-                                        AppTheme.buildTypeIcon(
-                                          bey.type,
-                                          size: 40,
-                                          color: beyAccent,
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          bey.type.displayName.toUpperCase(),
-                                          style: TextStyle(
-                                            color: beyAccent,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Expanded(
+                                child: Container(
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: beyAccent.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: beyAccent.withValues(alpha: 0.8),
+                                      width: 1.4,
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: hasPhoto
+                                      ? Image.file(
+                                          File(bey.imagePath!),
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Center(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              AppTheme.buildTypeIcon(
+                                                bey.type,
+                                                size: 32,
+                                                color: beyAccent,
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                bey.type.displayName
+                                                    .toUpperCase(),
+                                                style: TextStyle(
+                                                  color: beyAccent,
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            bey.name,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 5),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: <Widget>[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: lineColor.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: lineColor.withValues(alpha: 0.55),
-                                  ),
-                                ),
-                                child: Text(
-                                  bey.line.code,
-                                  style: TextStyle(
-                                    color: lineColor,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w900,
-                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(height: 8),
                               Text(
-                                '${bey.wins}W - ${bey.losses}L',
+                                bey.name,
                                 style: const TextStyle(
-                                  color: AppTheme.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: lineColor.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(
+                                        color:
+                                            lineColor.withValues(alpha: 0.55),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      bey.line.code,
+                                      style: TextStyle(
+                                        color: lineColor,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '${bey.wins}W-${bey.losses}L',
+                                      style: const TextStyle(
+                                        color: AppTheme.textSecondary,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                );
-              },
-            ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -1314,7 +1373,7 @@ class _TargetPointChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
               ? AppTheme.neonOrange.withValues(alpha: 0.2)
@@ -1329,7 +1388,7 @@ class _TargetPointChip extends StatelessWidget {
           '${points}P',
           style: TextStyle(
             color: isSelected ? AppTheme.neonOrange : AppTheme.textSecondary,
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -1370,157 +1429,178 @@ class _CombatantScorePanel extends StatelessWidget {
     final typeColor = AppTheme.colorForType(beyblade.type);
     final progress = (score / targetPoints).clamp(0.0, 1.0);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: panelAccent.withValues(alpha: 0.7),
-          width: 1.6,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: panelAccent.withValues(alpha: 0.14),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: typeColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    AppTheme.buildTypeIcon(
-                      beyblade.type,
-                      size: 12,
-                      color: typeColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      beyblade.type.displayName.toUpperCase(),
-                      style: TextStyle(
-                        color: typeColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                '$score / $targetPoints',
-                style: const TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isTight = constraints.maxHeight < 290;
+        final buttonVerticalPadding = isTight ? 7.0 : 10.0;
+        final buttonSpacing = isTight ? 5.0 : 7.0;
+
+        return Container(
+          padding: EdgeInsets.all(isTight ? 10 : 12),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: panelAccent.withValues(alpha: 0.7),
+              width: 1.5,
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: panelAccent.withValues(alpha: 0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            beyblade.name,
-            style: const TextStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            _formatParts(),
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 5,
-              backgroundColor: AppTheme.background,
-              valueColor: AlwaysStoppedAnimation<Color>(panelAccent),
-            ),
-          ),
-          Expanded(
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '$score',
-                  style: TextStyle(
-                    color: panelAccent,
-                    fontSize: 76,
-                    fontWeight: FontWeight.w900,
-                    height: 1.0,
-                    shadows: <Shadow>[
-                      Shadow(
-                        color: panelAccent.withValues(alpha: 0.45),
-                        blurRadius: 22,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2.5,
                       ),
-                    ],
+                      decoration: BoxDecoration(
+                        color: typeColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AppTheme.buildTypeIcon(
+                            beyblade.type,
+                            size: 13,
+                            color: typeColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              beyblade.type.displayName.toUpperCase(),
+                              style: TextStyle(
+                                color: typeColor,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$score/$targetPoints',
+                    style: const TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: isTight ? 4 : 6),
+              Text(
+                beyblade.name,
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: isTight ? 14.5 : 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                _formatParts(),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              SizedBox(height: isTight ? 4 : 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 4,
+                  backgroundColor: AppTheme.background,
+                  valueColor: AlwaysStoppedAnimation<Color>(panelAccent),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        '$score',
+                        style: TextStyle(
+                          color: panelAccent,
+                          fontSize: 68,
+                          fontWeight: FontWeight.w900,
+                          height: 1.0,
+                          shadows: <Shadow>[
+                            Shadow(
+                              color: panelAccent.withValues(alpha: 0.45),
+                              blurRadius: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+              _FinishActionButton(
+                label: FinishType.spin.buttonLabel,
+                accentColor: AppTheme.emeraldGreen,
+                verticalPadding: buttonVerticalPadding,
+                onPressed: () => onScoreFinish(FinishType.spin),
+              ),
+              SizedBox(height: buttonSpacing),
+              _FinishActionButton(
+                label: FinishType.overOrBurst.buttonLabel,
+                accentColor: AppTheme.electricBlue,
+                verticalPadding: buttonVerticalPadding,
+                onPressed: () => onScoreFinish(FinishType.overOrBurst),
+              ),
+              SizedBox(height: buttonSpacing),
+              _FinishActionButton(
+                label: FinishType.xtreme.buttonLabel,
+                accentColor: AppTheme.neonOrange,
+                verticalPadding: buttonVerticalPadding,
+                onPressed: () => onScoreFinish(FinishType.xtreme),
+              ),
+            ],
           ),
-          _FinishActionButton(
-            label: FinishType.spin.buttonLabel,
-            subtitle: 'Spin',
-            accentColor: AppTheme.emeraldGreen,
-            onPressed: () => onScoreFinish(FinishType.spin),
-          ),
-          const SizedBox(height: 8),
-          _FinishActionButton(
-            label: FinishType.overOrBurst.buttonLabel,
-            subtitle: 'Over / Burst',
-            accentColor: AppTheme.electricBlue,
-            onPressed: () => onScoreFinish(FinishType.overOrBurst),
-          ),
-          const SizedBox(height: 8),
-          _FinishActionButton(
-            label: FinishType.xtreme.buttonLabel,
-            subtitle: 'Xtreme Finish',
-            accentColor: AppTheme.neonOrange,
-            onPressed: () => onScoreFinish(FinishType.xtreme),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 class _FinishActionButton extends StatelessWidget {
   final String label;
-  final String subtitle;
   final Color accentColor;
+  final double verticalPadding;
   final VoidCallback onPressed;
 
   const _FinishActionButton({
     required this.label,
-    required this.subtitle,
     required this.accentColor,
+    required this.verticalPadding,
     required this.onPressed,
   });
 
@@ -1528,35 +1608,33 @@ class _FinishActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppTheme.background,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(11),
       child: InkWell(
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(11),
         onTap: onPressed,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          padding: EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: verticalPadding,
+          ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(11),
             border: Border.all(
               color: accentColor.withValues(alpha: 0.55),
               width: 1.2,
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: accentColor,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
               ),
-            ],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ),
@@ -1570,10 +1648,10 @@ class _NotEnoughBeybladesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Container(
-          padding: const EdgeInsets.all(28),
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: AppTheme.surface,
             borderRadius: BorderRadius.circular(20),
@@ -1583,8 +1661,8 @@ class _NotEnoughBeybladesView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Container(
-                width: 60,
-                height: 60,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   color: AppTheme.neonOrange.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(16),
@@ -1592,6 +1670,8 @@ class _NotEnoughBeybladesView extends StatelessWidget {
                 padding: const EdgeInsets.all(10),
                 child: Image.asset(
                   AppTheme.appLogoAsset,
+                  width: 32,
+                  height: 32,
                   fit: BoxFit.contain,
                   errorBuilder: (_, _, _) => const Icon(
                     Icons.sports_mma_rounded,
@@ -1600,12 +1680,12 @@ class _NotEnoughBeybladesView extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               const Text(
                 'Se necesitan al menos 2 Beyblades',
                 style: TextStyle(
                   color: AppTheme.textPrimary,
-                  fontSize: 18,
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
                 textAlign: TextAlign.center,
@@ -1615,7 +1695,7 @@ class _NotEnoughBeybladesView extends StatelessWidget {
                 'Ve a la pestaña Garaje y registra dos o más Beyblades para iniciar un combate en el Estadio.',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
-                  fontSize: 14,
+                  fontSize: 13.5,
                 ),
                 textAlign: TextAlign.center,
               ),

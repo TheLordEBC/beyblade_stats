@@ -114,9 +114,9 @@ class Beyblade {
     required String bit,
   }) {
     final parts = <String>[
-      if (blade.trim().isNotEmpty) blade.trim(),
-      if (ratchet.trim().isNotEmpty) ratchet.trim(),
-      if (bit.trim().isNotEmpty) bit.trim(),
+      if (blade.trim().isNotEmpty) blade.trim().toUpperCase(),
+      if (ratchet.trim().isNotEmpty) ratchet.trim().toUpperCase(),
+      if (bit.trim().isNotEmpty) bit.trim().toUpperCase(),
     ];
     return parts.join(' ').trim();
   }

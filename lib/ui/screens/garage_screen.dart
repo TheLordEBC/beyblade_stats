@@ -142,14 +142,18 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
               const SizedBox(height: 8),
               TextField(
                 controller: _searchController,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: const <TextInputFormatter>[
+                  UpperCaseTextFormatter(),
+                ],
                 onChanged: (value) {
                   ref
                       .read(beybladeSearchQueryProvider.notifier)
-                      .setQuery(value);
+                      .setQuery(value.toUpperCase());
                 },
                 style: const TextStyle(color: AppTheme.textPrimary),
                 decoration: InputDecoration(
-                  hintText: 'Buscar por nombre, Blade, Ratchet o Bit...',
+                  hintText: 'Buscar por nombre, blade, ratchet o bit...',
                   prefixIcon: const Icon(
                     Icons.search_rounded,
                     color: AppTheme.textSecondary,
@@ -281,27 +285,32 @@ class _TypeFilterChip extends StatelessWidget {
       selected: isSelected,
       onSelected: (_) => onSelected(),
       showCheckmark: false,
-      avatar: beybladeType == null
-          ? null
-          : AppTheme.buildTypeIcon(
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (beybladeType != null) ...<Widget>[
+            AppTheme.buildTypeIcon(
               beybladeType!,
-              size: 16,
-              color: isSelected ? accentColor : AppTheme.textSecondary,
+              size: 18,
             ),
-      label: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? accentColor : AppTheme.textSecondary,
-          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-        ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? accentColor : AppTheme.textSecondary,
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ],
       ),
       backgroundColor: AppTheme.surface,
-      selectedColor: accentColor.withValues(alpha: 0.16),
+      selectedColor: accentColor.withValues(alpha: 0.2),
       side: BorderSide(
         color: isSelected
-            ? accentColor.withValues(alpha: 0.65)
+            ? accentColor.withValues(alpha: 0.85)
             : AppTheme.borderSubtle,
-        width: 1,
+        width: isSelected ? 1.4 : 1,
       ),
     );
   }
@@ -321,82 +330,85 @@ class _EmptyGarageState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        padding: const EdgeInsets.all(28),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppTheme.borderSubtle),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: AppTheme.electricBlue.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(10),
-              child: Image.asset(
-                AppTheme.appLogoAsset,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
-                  Icons.catching_pokemon_rounded,
-                  color: AppTheme.electricBlue,
-                  size: 30,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.borderSubtle),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppTheme.electricBlue.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              hasActiveFilters
-                  ? 'Sin resultados para este filtro'
-                  : 'Tu Garaje está vacío',
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              hasActiveFilters
-                  ? 'Prueba otra búsqueda o limpia los filtros activos.'
-                  : 'Registra tu primer Beyblade X con línea BX/UX/CX, foto de Bestia Bit, color y estadísticas.',
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 14,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            if (hasActiveFilters)
-              OutlinedButton.icon(
-                onPressed: onClearFilters,
-                icon: const Icon(Icons.filter_alt_off_rounded),
-                label: const Text('Limpiar filtros'),
-              )
-            else
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.neonOrange,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
+                padding: const EdgeInsets.all(10),
+                child: Image.asset(
+                  AppTheme.appLogoAsset,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.catching_pokemon_rounded,
+                    color: AppTheme.electricBlue,
+                    size: 30,
                   ),
                 ),
-                onPressed: onCreateFirst,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text(
-                  'Registrar Beyblade',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                hasActiveFilters
+                    ? 'Sin resultados para este filtro'
+                    : 'Tu Garaje está vacío',
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                hasActiveFilters
+                    ? 'Prueba otra búsqueda o limpia los filtros activos.'
+                    : 'Registra tu primer Beyblade X con línea BX/UX/CX, foto de bestia, color y estadísticas.',
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 14,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              if (hasActiveFilters)
+                OutlinedButton.icon(
+                  onPressed: onClearFilters,
+                  icon: const Icon(Icons.filter_alt_off_rounded),
+                  label: const Text('Limpiar filtros'),
+                )
+              else
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.neonOrange,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                  onPressed: onCreateFirst,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(
+                    'Registrar Beyblade',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -451,12 +463,11 @@ class _BeybladeFormDraft {
   int get totalStamina => bladeStamina + ratchetStamina + bitStamina;
 
   String get generatedName {
-    final auto = Beyblade.buildAutoName(
+    return Beyblade.buildAutoName(
       blade: bladeText,
       ratchet: ratchetText,
       bit: bitText,
     );
-    return auto;
   }
 
   factory _BeybladeFormDraft.fromBeyblade(Beyblade bey) {
@@ -465,9 +476,9 @@ class _BeybladeFormDraft {
       line: bey.line,
       colorHex: bey.colorHex,
       imagePath: bey.imagePath,
-      bladeText: bey.blade.isNotEmpty ? bey.blade : bey.name,
-      ratchetText: bey.ratchet,
-      bitText: bey.bit,
+      bladeText: (bey.blade.isNotEmpty ? bey.blade : bey.name).toUpperCase(),
+      ratchetText: bey.ratchet.toUpperCase(),
+      bitText: bey.bit.toUpperCase(),
       bladeAttack: bey.bladeAttack,
       bladeDefense: bey.bladeDefense,
       bladeStamina: bey.bladeStamina,
@@ -564,9 +575,9 @@ class _BeybladeFormDraftNotifier
     String? bitText,
   }) {
     state = state.copyWith(
-      bladeText: bladeText,
-      ratchetText: ratchetText,
-      bitText: bitText,
+      bladeText: bladeText?.toUpperCase(),
+      ratchetText: ratchetText?.toUpperCase(),
+      bitText: bitText?.toUpperCase(),
     );
   }
 
@@ -629,16 +640,19 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    final initialBlade = (existing != null && existing.blade.isEmpty)
-        ? existing.name
-        : (existing?.blade ?? '');
-    final initialRatchet = existing?.ratchet ?? '';
-    final initialBit = existing?.bit ?? '';
+    final initialBlade = ((existing != null && existing.blade.isEmpty)
+            ? existing.name
+            : (existing?.blade ?? ''))
+        .toUpperCase();
+    final initialRatchet = (existing?.ratchet ?? '').toUpperCase();
+    final initialBit = (existing?.bit ?? '').toUpperCase();
 
     _bladeController = TextEditingController(text: initialBlade);
     _ratchetController = TextEditingController(text: initialRatchet);
     _bitController = TextEditingController(text: initialBit);
-    _notesController = TextEditingController(text: existing?.notes ?? '');
+    _notesController = TextEditingController(
+      text: (existing?.notes ?? '').toUpperCase(),
+    );
     _autoNameController = TextEditingController(
       text: Beyblade.buildAutoName(
         blade: initialBlade,
@@ -754,10 +768,10 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
       line: draft.line,
       colorHex: draft.colorHex,
       imagePath: draft.imagePath,
-      blade: _bladeController.text.trim(),
-      ratchet: _ratchetController.text.trim(),
-      bit: _bitController.text.trim(),
-      notes: _notesController.text.trim(),
+      blade: _bladeController.text.trim().toUpperCase(),
+      ratchet: _ratchetController.text.trim().toUpperCase(),
+      bit: _bitController.text.trim().toUpperCase(),
+      notes: _notesController.text.trim().toUpperCase(),
       wins: existing?.wins ?? 0,
       losses: existing?.losses ?? 0,
       draws: existing?.draws ?? 0,
@@ -1100,25 +1114,33 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     return ChoiceChip(
                       selected: isSelected,
                       showCheckmark: false,
-                      avatar: AppTheme.buildTypeIcon(
-                        type,
-                        size: 16,
-                        color: isSelected ? color : AppTheme.textSecondary,
-                      ),
-                      label: Text(
-                        type.displayName,
-                        style: TextStyle(
-                          color: isSelected ? color : AppTheme.textSecondary,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w600,
-                        ),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AppTheme.buildTypeIcon(
+                            type,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            type.displayName,
+                            style: TextStyle(
+                              color:
+                                  isSelected ? color : AppTheme.textSecondary,
+                              fontWeight: isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                       backgroundColor: AppTheme.background,
-                      selectedColor: color.withValues(alpha: 0.16),
+                      selectedColor: color.withValues(alpha: 0.2),
                       side: BorderSide(
                         color: isSelected
-                            ? color.withValues(alpha: 0.7)
+                            ? color.withValues(alpha: 0.85)
                             : AppTheme.borderSubtle,
+                        width: isSelected ? 1.4 : 1,
                       ),
                       onSelected: (_) {
                         HapticFeedback.selectionClick();
@@ -1131,18 +1153,21 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 // 1. Sección Lámina (Blade)
                 _PartStatsSectionCard(
                   title: '1. Lámina (Blade)',
-                  accentColor: AppTheme.neonOrange,
+                  accentColor: AppTheme.attackTypeBlue,
                   leadingIcon: AppTheme.buildTypeIcon(
                     BeybladeType.attack,
                     size: 18,
-                    color: AppTheme.neonOrange,
                   ),
                   partNameField: TextFormField(
                     controller: _bladeController,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: const <TextInputFormatter>[
+                      UpperCaseTextFormatter(),
+                    ],
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Nombre de la Lámina (Blade) *',
-                      hintText: 'Ej. DranSword / WizardRod',
+                      hintText: 'EJ. DRANSWORD / WIZARDROD',
                     ),
                     validator: (value) {
                       if ((value == null || value.trim().isEmpty) &&
@@ -1157,21 +1182,21 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     _StatSliderRow(
                       label: 'Ataque',
                       value: draft.bladeAttack,
-                      color: AppTheme.neonOrange,
+                      color: AppTheme.attackTypeBlue,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bladeAttack: val),
                     ),
                     _StatSliderRow(
                       label: 'Defensa',
                       value: draft.bladeDefense,
-                      color: AppTheme.electricBlue,
+                      color: AppTheme.defenseTypeGreen,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bladeDefense: val),
                     ),
                     _StatSliderRow(
                       label: 'Resistencia',
                       value: draft.bladeStamina,
-                      color: AppTheme.emeraldGreen,
+                      color: AppTheme.staminaTypeYellow,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bladeStamina: val),
                     ),
@@ -1181,46 +1206,49 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 // 2. Sección Trinquete (Ratchet)
                 _PartStatsSectionCard(
                   title: '2. Trinquete (Ratchet)',
-                  accentColor: AppTheme.electricBlue,
+                  accentColor: AppTheme.defenseTypeGreen,
                   leadingIcon: AppTheme.buildTypeIcon(
                     BeybladeType.defense,
                     size: 18,
-                    color: AppTheme.electricBlue,
                   ),
                   partNameField: TextFormField(
                     controller: _ratchetController,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: const <TextInputFormatter>[
+                      UpperCaseTextFormatter(),
+                    ],
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Código del Trinquete (Ratchet)',
-                      hintText: 'Ej. 3-60 / 5-60 / 9-60',
+                      hintText: 'EJ. 3-60 / 5-60 / 9-60',
                     ),
                   ),
                   sliders: <Widget>[
                     _StatSliderRow(
                       label: 'Ataque',
                       value: draft.ratchetAttack,
-                      color: AppTheme.neonOrange,
+                      color: AppTheme.attackTypeBlue,
                       onChanged: (val) =>
                           draftNotifier.updateStats(ratchetAttack: val),
                     ),
                     _StatSliderRow(
                       label: 'Defensa',
                       value: draft.ratchetDefense,
-                      color: AppTheme.electricBlue,
+                      color: AppTheme.defenseTypeGreen,
                       onChanged: (val) =>
                           draftNotifier.updateStats(ratchetDefense: val),
                     ),
                     _StatSliderRow(
                       label: 'Resistencia',
                       value: draft.ratchetStamina,
-                      color: AppTheme.emeraldGreen,
+                      color: AppTheme.staminaTypeYellow,
                       onChanged: (val) =>
                           draftNotifier.updateStats(ratchetStamina: val),
                     ),
                     _StatSliderRow(
                       label: 'Altura',
                       value: draft.ratchetHeight,
-                      color: AppTheme.cyberPurple,
+                      color: AppTheme.balanceTypeRed,
                       onChanged: (val) =>
                           draftNotifier.updateStats(ratchetHeight: val),
                     ),
@@ -1230,53 +1258,56 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 // 3. Sección Piñón (Bit)
                 _PartStatsSectionCard(
                   title: '3. Piñón (Bit)',
-                  accentColor: AppTheme.emeraldGreen,
+                  accentColor: AppTheme.staminaTypeYellow,
                   leadingIcon: AppTheme.buildTypeIcon(
                     BeybladeType.stamina,
                     size: 18,
-                    color: AppTheme.emeraldGreen,
                   ),
                   partNameField: TextFormField(
                     controller: _bitController,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: const <TextInputFormatter>[
+                      UpperCaseTextFormatter(),
+                    ],
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Código o Nombre del Piñón (Bit)',
-                      hintText: 'Ej. F / B / R / LF',
+                      hintText: 'EJ. F / B / R / LF',
                     ),
                   ),
                   sliders: <Widget>[
                     _StatSliderRow(
                       label: 'Ataque',
                       value: draft.bitAttack,
-                      color: AppTheme.neonOrange,
+                      color: AppTheme.attackTypeBlue,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bitAttack: val),
                     ),
                     _StatSliderRow(
                       label: 'Defensa',
                       value: draft.bitDefense,
-                      color: AppTheme.electricBlue,
+                      color: AppTheme.defenseTypeGreen,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bitDefense: val),
                     ),
                     _StatSliderRow(
                       label: 'Resistencia',
                       value: draft.bitStamina,
-                      color: AppTheme.emeraldGreen,
+                      color: AppTheme.staminaTypeYellow,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bitStamina: val),
                     ),
                     _StatSliderRow(
                       label: 'Propulsión (Dash)',
                       value: draft.bitDash,
-                      color: AppTheme.cyberPurple,
+                      color: AppTheme.balanceTypeRed,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bitDash: val),
                     ),
                     _StatSliderRow(
                       label: 'Explosión (Burst)',
                       value: draft.bitBurst,
-                      color: AppTheme.goldAccent,
+                      color: AppTheme.cyberPurple,
                       onChanged: (val) =>
                           draftNotifier.updateStats(bitBurst: val),
                     ),
@@ -1285,15 +1316,19 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _notesController,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: const <TextInputFormatter>[
+                    UpperCaseTextFormatter(),
+                  ],
                   style: const TextStyle(color: AppTheme.textPrimary),
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Notas / Estrategia',
-                    hintText: 'Ej. Lanzamiento inclinado para Xtreme Dash...',
+                    hintText: 'EJ. LANZAMIENTO INCLINADO PARA XTREME DASH...',
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Campo de solo lectura inferior: Nombre del Bey generado automáticamente
+                // Campo de solo lectura inferior: Nombre del Bey generado automáticamente en MAYÚSCULAS
                 TextFormField(
                   controller: _autoNameController,
                   readOnly: true,
@@ -1301,11 +1336,12 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     color: selectedAccentColor,
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: -0.2,
+                    letterSpacing: 0.4,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Nombre del Bey (Generado automáticamente)',
-                    hintText: 'Completa Blade, Ratchet y Bit arriba...',
+                    labelText:
+                        'Nombre del Bey (Generado automáticamente en MAYÚSCULAS)',
+                    hintText: 'COMPLETA BLADE, RATCHET Y BIT ARRIBA...',
                     prefixIcon: Padding(
                       padding: const EdgeInsets.all(13),
                       child: AppTheme.buildTypeIcon(
@@ -1389,8 +1425,8 @@ class _PartStatsSectionCard extends StatelessWidget {
         color: AppTheme.background,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: accentColor.withValues(alpha: 0.35),
-          width: 1,
+          color: accentColor.withValues(alpha: 0.45),
+          width: 1.2,
         ),
       ),
       child: Column(
@@ -1420,7 +1456,7 @@ class _PartStatsSectionCard extends StatelessWidget {
   }
 }
 
-class _StatSliderRow extends StatelessWidget {
+class _StatSliderRow extends StatefulWidget {
   final String label;
   final int value;
   final Color color;
@@ -1434,55 +1470,156 @@ class _StatSliderRow extends StatelessWidget {
   });
 
   @override
+  State<_StatSliderRow> createState() => _StatSliderRowState();
+}
+
+class _StatSliderRowState extends State<_StatSliderRow> {
+  late final TextEditingController _numController;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _numController = TextEditingController(
+      text: '${widget.value.clamp(0, 100)}',
+    );
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus) {
+      final clamped = widget.value.clamp(0, 100);
+      if (_numController.text != '$clamped') {
+        _numController.text = '$clamped';
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _StatSliderRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final clamped = widget.value.clamp(0, 100);
+    if (!_focusNode.hasFocus && _numController.text != '$clamped') {
+      _numController.text = '$clamped';
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    _numController.dispose();
+    super.dispose();
+  }
+
+  void _onNumberTyped(String raw) {
+    if (raw.trim().isEmpty) {
+      widget.onChanged(0);
+      return;
+    }
+    final parsed = int.tryParse(raw) ?? 0;
+    final clamped = parsed.clamp(0, 100);
+    if (parsed > 100) {
+      _numController.value = const TextEditingValue(
+        text: '100',
+        selection: TextSelection.collapsed(offset: 3),
+      );
+    }
+    widget.onChanged(clamped);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final clamped = value.clamp(0, 100);
+    final clamped = widget.value.clamp(0, 100);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          Text(
+            widget.label,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '$clamped',
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: widget.color,
+                    inactiveTrackColor: AppTheme.surface,
+                    thumbColor: widget.color,
+                    overlayColor: widget.color.withValues(alpha: 0.16),
+                    trackHeight: 4,
+                  ),
+                  child: Slider(
+                    value: clamped.toDouble(),
+                    min: 0,
+                    max: 100,
+                    divisions: 100,
+                    onChanged: (newVal) {
+                      final rounded = newVal.round().clamp(0, 100);
+                      if (_numController.text != '$rounded') {
+                        _numController.value = TextEditingValue(
+                          text: '$rounded',
+                          selection: TextSelection.collapsed(
+                            offset: '$rounded'.length,
+                          ),
+                        );
+                      }
+                      widget.onChanged(rounded);
+                    },
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 58,
+                child: TextField(
+                  controller: _numController,
+                  focusNode: _focusNode,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3),
+                  ],
+                  style: TextStyle(
+                    color: widget.color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppTheme.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: widget.color.withValues(alpha: 0.55),
+                        width: 1.2,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: widget.color,
+                        width: 1.6,
+                      ),
+                    ),
+                  ),
+                  onChanged: _onNumberTyped,
+                ),
+              ),
             ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: color,
-              inactiveTrackColor: AppTheme.surface,
-              thumbColor: color,
-              overlayColor: color.withValues(alpha: 0.16),
-              trackHeight: 4,
-            ),
-            child: Slider(
-              value: clamped.toDouble(),
-              min: 0,
-              max: 100,
-              divisions: 100,
-              onChanged: (newVal) => onChanged(newVal.round()),
-            ),
           ),
         ],
       ),

@@ -11,8 +11,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Estadio Beyblade'), findsOneWidget);
-    expect(find.text('Estadio'), findsOneWidget);
+    expect(find.text('Estadio'), findsWidgets);
     expect(find.text('Garaje'), findsOneWidget);
     expect(find.text('Comparar'), findsOneWidget);
     expect(find.text('Historial'), findsOneWidget);

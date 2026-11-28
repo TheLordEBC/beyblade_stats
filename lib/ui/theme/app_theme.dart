@@ -1,6 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../models/beyblade.dart';
+import '../widgets/type_icon.dart';
+
+class UpperCaseTextFormatter extends TextInputFormatter {
+  const UpperCaseTextFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return TextEditingValue(
+      text: newValue.text.toUpperCase(),
+      selection: newValue.selection,
+      composing: TextRange.empty,
+    );
+  }
+}
 
 class BeyColorOption {
   final String label;
@@ -29,6 +47,12 @@ class AppTheme {
   static const Color emeraldGreen = Color(0xFF10B981);
   static const Color cyberPurple = Color(0xFFD946EF);
   static const Color goldAccent = Color(0xFFF59E0B);
+
+  // Colores oficiales por Tipo de Beyblade
+  static const Color attackTypeBlue = Color(0xFF1E88E5);
+  static const Color defenseTypeGreen = Color(0xFF43A047);
+  static const Color staminaTypeYellow = Color(0xFFFDD835);
+  static const Color balanceTypeRed = Color(0xFFE53935);
 
   static const Color textPrimary = Color(0xFFF3F6FA);
   static const Color textSecondary = Color(0xFF94A3B8);
@@ -106,20 +130,20 @@ class AppTheme {
   static Color colorForType(BeybladeType type) {
     switch (type) {
       case BeybladeType.attack:
-        return neonOrange;
+        return attackTypeBlue;
       case BeybladeType.defense:
-        return electricBlue;
+        return defenseTypeGreen;
       case BeybladeType.stamina:
-        return emeraldGreen;
+        return staminaTypeYellow;
       case BeybladeType.balance:
-        return cyberPurple;
+        return balanceTypeRed;
     }
   }
 
   static Color colorForLine(BeybladeLine line) {
     switch (line) {
       case BeybladeLine.bx:
-        return electricBlue;
+        return attackTypeBlue;
       case BeybladeLine.ux:
         return neonOrange;
       case BeybladeLine.cx:
@@ -127,7 +151,7 @@ class AppTheme {
     }
   }
 
-  static String assetForType(BeybladeType type) => type.assetPath;
+  static String assetForType(BeybladeType type) => TypeIcon.assetPathFor(type);
 
   static IconData iconForType(BeybladeType type) {
     switch (type) {
@@ -144,22 +168,12 @@ class AppTheme {
 
   static Widget buildTypeIcon(
     BeybladeType type, {
-    double size = 20,
+    double size = 24,
     Color? color,
   }) {
-    final effectiveColor = color ?? colorForType(type);
-    return Image.asset(
-      type.assetPath,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      color: effectiveColor,
-      colorBlendMode: BlendMode.srcIn,
-      errorBuilder: (_, _, _) => Icon(
-        iconForType(type),
-        size: size,
-        color: effectiveColor,
-      ),
+    return TypeIcon(
+      type: type,
+      size: size,
     );
   }
 

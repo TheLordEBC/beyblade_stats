@@ -12,9 +12,9 @@ import '../theme/app_theme.dart';
 
 enum RankingSortCategory {
   winRate('Mejor Win Rate', null, AppTheme.goldAccent),
-  attack('Más Ataque', BeybladeType.attack, AppTheme.neonOrange),
-  defense('Más Defensa', BeybladeType.defense, AppTheme.electricBlue),
-  stamina('Más Resistencia', BeybladeType.stamina, AppTheme.emeraldGreen);
+  attack('Más Ataque', BeybladeType.attack, AppTheme.attackTypeBlue),
+  defense('Más Defensa', BeybladeType.defense, AppTheme.defenseTypeGreen),
+  stamina('Más Resistencia', BeybladeType.stamina, AppTheme.staminaTypeYellow);
 
   final String label;
   final BeybladeType? beybladeType;
@@ -137,25 +137,31 @@ class HistoryScreen extends ConsumerWidget {
                             child: ChoiceChip(
                               selected: isSelected,
                               showCheckmark: false,
-                              avatar: category.beybladeType != null
-                                  ? AppTheme.buildTypeIcon(
+                              label: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  if (category.beybladeType != null)
+                                    AppTheme.buildTypeIcon(
                                       category.beybladeType!,
-                                      size: 16,
-                                      color: chipColor,
+                                      size: 18,
                                     )
-                                  : Icon(
+                                  else
+                                    Icon(
                                       Icons.emoji_events_rounded,
                                       size: 16,
                                       color: chipColor,
                                     ),
-                              label: Text(
-                                category.label,
-                                style: TextStyle(
-                                  color: chipColor,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    category.label,
+                                    style: TextStyle(
+                                      color: chipColor,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
                               backgroundColor: AppTheme.surface,
                               selectedColor: category.accentColor
@@ -405,6 +411,7 @@ class _TopPodiumSection extends StatelessWidget {
                     : null,
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Row(
@@ -518,6 +525,7 @@ class _BattleHistoryCard extends StatelessWidget {
         border: Border.all(color: AppTheme.borderSubtle),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(

@@ -129,10 +129,10 @@ class CompareScreen extends ConsumerWidget {
         data: (beyblades) {
           if (beyblades.length < 2) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Container(
-                  padding: const EdgeInsets.all(28),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: AppTheme.surface,
                     borderRadius: BorderRadius.circular(20),
@@ -386,6 +386,7 @@ class _CompareBeyHeaderCard extends StatelessWidget {
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           DropdownButtonHideUnderline(
             child: DropdownButton<int>(
