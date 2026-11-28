@@ -50,8 +50,9 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
 
     state = CompareSelectionState(
       beyblade1Id: valid1 ? state.beyblade1Id : firstId,
-      beyblade2Id:
-          (valid2 && state.beyblade2Id != firstId) ? state.beyblade2Id : secondId,
+      beyblade2Id: (valid2 && state.beyblade2Id != firstId)
+          ? state.beyblade2Id
+          : secondId,
     );
   }
 
@@ -103,15 +104,24 @@ class CompareScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: <Widget>[
-            Icon(
-              Icons.compare_arrows_rounded,
-              color: AppTheme.electricBlue,
-              size: 26,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                AppTheme.appLogoAsset,
+                width: 26,
+                height: 26,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.compare_arrows_rounded,
+                  color: AppTheme.electricBlue,
+                  size: 26,
+                ),
+              ),
             ),
-            SizedBox(width: 8),
-            Text('Comparar Beyblades'),
+            const SizedBox(width: 8),
+            const Text('Comparar Beyblades'),
           ],
         ),
       ),
@@ -186,7 +196,7 @@ class CompareScreen extends ConsumerWidget {
                     Expanded(
                       child: _CompareBeyHeaderCard(
                         beyblade: bey1,
-                        accentColor: AppTheme.electricBlue,
+                        accentColor: AppTheme.accentForBeyblade(bey1),
                         allBeyblades: beyblades,
                         onSelect: (id) {
                           HapticFeedback.selectionClick();
@@ -200,7 +210,7 @@ class CompareScreen extends ConsumerWidget {
                     Expanded(
                       child: _CompareBeyHeaderCard(
                         beyblade: bey2,
-                        accentColor: AppTheme.neonOrange,
+                        accentColor: AppTheme.accentForBeyblade(bey2),
                         allBeyblades: beyblades,
                         onSelect: (id) {
                           HapticFeedback.selectionClick();
@@ -238,7 +248,11 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.totalAttack.toDouble(),
                         rightValue: bey2.totalAttack.toDouble(),
                         maxScale: 300,
-                        icon: Icons.bolt_rounded,
+                        leadingIcon: AppTheme.buildTypeIcon(
+                          BeybladeType.attack,
+                          size: 14,
+                          color: AppTheme.neonOrange,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _HeadToHeadMetricRow(
@@ -246,7 +260,11 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.totalDefense.toDouble(),
                         rightValue: bey2.totalDefense.toDouble(),
                         maxScale: 300,
-                        icon: Icons.shield_rounded,
+                        leadingIcon: AppTheme.buildTypeIcon(
+                          BeybladeType.defense,
+                          size: 14,
+                          color: AppTheme.electricBlue,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _HeadToHeadMetricRow(
@@ -254,7 +272,11 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.totalStamina.toDouble(),
                         rightValue: bey2.totalStamina.toDouble(),
                         maxScale: 300,
-                        icon: Icons.hourglass_top_rounded,
+                        leadingIcon: AppTheme.buildTypeIcon(
+                          BeybladeType.stamina,
+                          size: 14,
+                          color: AppTheme.emeraldGreen,
+                        ),
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),
@@ -265,7 +287,11 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.ratchetHeight.toDouble(),
                         rightValue: bey2.ratchetHeight.toDouble(),
                         maxScale: 100,
-                        icon: Icons.height_rounded,
+                        leadingIcon: const Icon(
+                          Icons.height_rounded,
+                          size: 14,
+                          color: AppTheme.textMuted,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _HeadToHeadMetricRow(
@@ -273,7 +299,11 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.bitDash.toDouble(),
                         rightValue: bey2.bitDash.toDouble(),
                         maxScale: 100,
-                        icon: Icons.speed_rounded,
+                        leadingIcon: const Icon(
+                          Icons.speed_rounded,
+                          size: 14,
+                          color: AppTheme.textMuted,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       _HeadToHeadMetricRow(
@@ -281,7 +311,11 @@ class CompareScreen extends ConsumerWidget {
                         leftValue: bey1.bitBurst.toDouble(),
                         rightValue: bey2.bitBurst.toDouble(),
                         maxScale: 100,
-                        icon: Icons.auto_awesome_rounded,
+                        leadingIcon: const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 14,
+                          color: AppTheme.textMuted,
+                        ),
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),
@@ -293,7 +327,11 @@ class CompareScreen extends ConsumerWidget {
                         rightValue: bey2.winRate,
                         maxScale: 100,
                         isPercentage: true,
-                        icon: Icons.emoji_events_rounded,
+                        leadingIcon: const Icon(
+                          Icons.emoji_events_rounded,
+                          size: 14,
+                          color: AppTheme.goldAccent,
+                        ),
                       ),
                     ],
                   ),
@@ -343,8 +381,8 @@ class _CompareBeyHeaderCard extends StatelessWidget {
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: accentColor.withValues(alpha: 0.45),
-          width: 1.2,
+          color: accentColor.withValues(alpha: 0.65),
+          width: 1.4,
         ),
       ),
       child: Column(
@@ -369,10 +407,22 @@ class _CompareBeyHeaderCard extends StatelessWidget {
                   .map(
                     (b) => DropdownMenuItem<int>(
                       value: b.id,
-                      child: Text(
-                        b.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: <Widget>[
+                          AppTheme.buildTypeIcon(
+                            b.type,
+                            size: 14,
+                            color: AppTheme.colorForType(b.type),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              b.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   )
@@ -385,11 +435,11 @@ class _CompareBeyHeaderCard extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: typeColor.withValues(alpha: 0.14),
+              color: accentColor.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: typeColor.withValues(alpha: 0.45),
-                width: 1.2,
+                color: accentColor,
+                width: 1.8,
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -398,10 +448,12 @@ class _CompareBeyHeaderCard extends StatelessWidget {
                     File(beyblade.imagePath!),
                     fit: BoxFit.cover,
                   )
-                : Icon(
-                    AppTheme.iconForType(beyblade.type),
-                    color: typeColor,
-                    size: 30,
+                : Center(
+                    child: AppTheme.buildTypeIcon(
+                      beyblade.type,
+                      size: 32,
+                      color: accentColor,
+                    ),
                   ),
           ),
           const SizedBox(height: 10),
@@ -425,9 +477,15 @@ class _CompareBeyHeaderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
+              AppTheme.buildTypeIcon(
+                beyblade.type,
+                size: 13,
+                color: typeColor,
+              ),
+              const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  beyblade.type.labelEs,
+                  beyblade.type.displayName,
                   style: TextStyle(
                     color: typeColor,
                     fontSize: 12,
@@ -460,7 +518,7 @@ class _HeadToHeadMetricRow extends StatelessWidget {
   final double rightValue;
   final double maxScale;
   final bool isPercentage;
-  final IconData icon;
+  final Widget leadingIcon;
 
   const _HeadToHeadMetricRow({
     required this.label,
@@ -468,7 +526,7 @@ class _HeadToHeadMetricRow extends StatelessWidget {
     required this.rightValue,
     required this.maxScale,
     this.isPercentage = false,
-    required this.icon,
+    required this.leadingIcon,
   });
 
   static const Color _winnerColor = AppTheme.emeraldGreen;
@@ -511,7 +569,7 @@ class _HeadToHeadMetricRow extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(icon, size: 14, color: AppTheme.textMuted),
+                leadingIcon,
                 const SizedBox(width: 5),
                 Text(
                   label,
@@ -539,9 +597,9 @@ class _HeadToHeadMetricRow extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 9,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppTheme.background,
-                  borderRadius: const BorderRadius.horizontal(
+                  borderRadius: BorderRadius.horizontal(
                     left: Radius.circular(999),
                   ),
                 ),
@@ -568,9 +626,9 @@ class _HeadToHeadMetricRow extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 9,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppTheme.background,
-                  borderRadius: const BorderRadius.horizontal(
+                  borderRadius: BorderRadius.horizontal(
                     right: Radius.circular(999),
                   ),
                 ),

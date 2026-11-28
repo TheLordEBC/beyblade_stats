@@ -104,15 +104,24 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: <Widget>[
-            Icon(
-              Icons.precision_manufacturing_rounded,
-              color: AppTheme.electricBlue,
-              size: 24,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                AppTheme.appLogoAsset,
+                width: 26,
+                height: 26,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.precision_manufacturing_rounded,
+                  color: AppTheme.electricBlue,
+                  size: 24,
+                ),
+              ),
             ),
-            SizedBox(width: 10),
-            Text('Garaje Beyblade X'),
+            const SizedBox(width: 10),
+            const Text('Garaje Beyblade X'),
           ],
         ),
       ),
@@ -178,8 +187,8 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                     const SizedBox(width: 8),
                     for (final type in BeybladeType.values) ...<Widget>[
                       _TypeFilterChip(
-                        label: type.labelEs,
-                        icon: AppTheme.iconForType(type),
+                        label: type.displayName,
+                        beybladeType: type,
                         isSelected: selectedType == type,
                         accentColor: AppTheme.colorForType(type),
                         onSelected: () {
@@ -253,14 +262,14 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
 
 class _TypeFilterChip extends StatelessWidget {
   final String label;
-  final IconData? icon;
+  final BeybladeType? beybladeType;
   final bool isSelected;
   final Color accentColor;
   final VoidCallback onSelected;
 
   const _TypeFilterChip({
     required this.label,
-    this.icon,
+    this.beybladeType,
     required this.isSelected,
     required this.accentColor,
     required this.onSelected,
@@ -272,10 +281,10 @@ class _TypeFilterChip extends StatelessWidget {
       selected: isSelected,
       onSelected: (_) => onSelected(),
       showCheckmark: false,
-      avatar: icon == null
+      avatar: beybladeType == null
           ? null
-          : Icon(
-              icon,
+          : AppTheme.buildTypeIcon(
+              beybladeType!,
               size: 16,
               color: isSelected ? accentColor : AppTheme.textSecondary,
             ),
@@ -329,10 +338,15 @@ class _EmptyGarageState extends StatelessWidget {
                 color: AppTheme.electricBlue.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(
-                Icons.catching_pokemon_rounded,
-                color: AppTheme.electricBlue,
-                size: 30,
+              padding: const EdgeInsets.all(10),
+              child: Image.asset(
+                AppTheme.appLogoAsset,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.catching_pokemon_rounded,
+                  color: AppTheme.electricBlue,
+                  size: 30,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -881,10 +895,12 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                                 File(draft.imagePath!),
                                 fit: BoxFit.cover,
                               )
-                            : Icon(
-                                AppTheme.iconForType(draft.type),
-                                color: selectedAccentColor,
-                                size: 34,
+                            : Center(
+                                child: AppTheme.buildTypeIcon(
+                                  draft.type,
+                                  size: 36,
+                                  color: selectedAccentColor,
+                                ),
                               ),
                       ),
                       const SizedBox(width: 14),
@@ -1084,13 +1100,13 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     return ChoiceChip(
                       selected: isSelected,
                       showCheckmark: false,
-                      avatar: Icon(
-                        AppTheme.iconForType(type),
+                      avatar: AppTheme.buildTypeIcon(
+                        type,
                         size: 16,
                         color: isSelected ? color : AppTheme.textSecondary,
                       ),
                       label: Text(
-                        type.labelEs,
+                        type.displayName,
                         style: TextStyle(
                           color: isSelected ? color : AppTheme.textSecondary,
                           fontWeight:
@@ -1116,7 +1132,11 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 _PartStatsSectionCard(
                   title: '1. Lámina (Blade)',
                   accentColor: AppTheme.neonOrange,
-                  icon: Icons.catching_pokemon_rounded,
+                  leadingIcon: AppTheme.buildTypeIcon(
+                    BeybladeType.attack,
+                    size: 18,
+                    color: AppTheme.neonOrange,
+                  ),
                   partNameField: TextFormField(
                     controller: _bladeController,
                     style: const TextStyle(color: AppTheme.textPrimary),
@@ -1162,7 +1182,11 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 _PartStatsSectionCard(
                   title: '2. Trinquete (Ratchet)',
                   accentColor: AppTheme.electricBlue,
-                  icon: Icons.settings_suggest_rounded,
+                  leadingIcon: AppTheme.buildTypeIcon(
+                    BeybladeType.defense,
+                    size: 18,
+                    color: AppTheme.electricBlue,
+                  ),
                   partNameField: TextFormField(
                     controller: _ratchetController,
                     style: const TextStyle(color: AppTheme.textPrimary),
@@ -1207,7 +1231,11 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                 _PartStatsSectionCard(
                   title: '3. Piñón (Bit)',
                   accentColor: AppTheme.emeraldGreen,
-                  icon: Icons.adjust_rounded,
+                  leadingIcon: AppTheme.buildTypeIcon(
+                    BeybladeType.stamina,
+                    size: 18,
+                    color: AppTheme.emeraldGreen,
+                  ),
                   partNameField: TextFormField(
                     controller: _bitController,
                     style: const TextStyle(color: AppTheme.textPrimary),
@@ -1278,9 +1306,13 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   decoration: InputDecoration(
                     labelText: 'Nombre del Bey (Generado automáticamente)',
                     hintText: 'Completa Blade, Ratchet y Bit arriba...',
-                    prefixIcon: Icon(
-                      Icons.auto_fix_high_rounded,
-                      color: selectedAccentColor,
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: AppTheme.buildTypeIcon(
+                        draft.type,
+                        size: 20,
+                        color: selectedAccentColor,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -1337,14 +1369,14 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
 class _PartStatsSectionCard extends StatelessWidget {
   final String title;
   final Color accentColor;
-  final IconData icon;
+  final Widget leadingIcon;
   final Widget partNameField;
   final List<Widget> sliders;
 
   const _PartStatsSectionCard({
     required this.title,
     required this.accentColor,
-    required this.icon,
+    required this.leadingIcon,
     required this.partNameField,
     required this.sliders,
   });
@@ -1366,7 +1398,7 @@ class _PartStatsSectionCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(icon, size: 18, color: accentColor),
+              leadingIcon,
               const SizedBox(width: 8),
               Text(
                 title,

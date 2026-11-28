@@ -30,7 +30,7 @@ class BeybladeCard extends StatelessWidget {
     return parts.join(' • ');
   }
 
-  Widget _buildAvatar(Color accentColor, IconData typeIcon) {
+  Widget _buildAvatar(Color accentColor) {
     final path = beyblade.imagePath;
     final hasValidFile =
         path != null && path.trim().isNotEmpty && File(path).existsSync();
@@ -58,16 +58,20 @@ class BeybladeCard extends StatelessWidget {
           ? Image.file(
               File(path),
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(
-                typeIcon,
-                color: accentColor,
-                size: 24,
+              errorBuilder: (_, _, _) => Center(
+                child: AppTheme.buildTypeIcon(
+                  beyblade.type,
+                  size: 26,
+                  color: accentColor,
+                ),
               ),
             )
-          : Icon(
-              typeIcon,
-              color: accentColor,
-              size: 24,
+          : Center(
+              child: AppTheme.buildTypeIcon(
+                beyblade.type,
+                size: 26,
+                color: accentColor,
+              ),
             ),
     );
   }
@@ -77,7 +81,6 @@ class BeybladeCard extends StatelessWidget {
     final beyAccent = AppTheme.accentForBeyblade(beyblade);
     final typeColor = AppTheme.colorForType(beyblade.type);
     final lineColor = AppTheme.colorForLine(beyblade.line);
-    final typeIcon = AppTheme.iconForType(beyblade.type);
     final winRateClamped = (beyblade.winRate / 100.0).clamp(0.0, 1.0);
     final winRateText = '${beyblade.winRate.toStringAsFixed(1)}%';
 
@@ -115,7 +118,7 @@ class BeybladeCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _buildAvatar(beyAccent, typeIcon),
+                    _buildAvatar(beyAccent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -192,7 +195,7 @@ class BeybladeCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: 9,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
@@ -203,14 +206,25 @@ class BeybladeCard extends StatelessWidget {
                           width: 1,
                         ),
                       ),
-                      child: Text(
-                        beyblade.type.labelEs.toUpperCase(),
-                        style: TextStyle(
-                          color: typeColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AppTheme.buildTypeIcon(
+                            beyblade.type,
+                            size: 13,
+                            color: typeColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            beyblade.type.displayName.toUpperCase(),
+                            style: TextStyle(
+                              color: typeColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     if (onDelete != null) ...<Widget>[
@@ -250,7 +264,7 @@ class BeybladeCard extends StatelessWidget {
                           value: beyblade.totalAttack,
                           maxReference: 300,
                           color: AppTheme.neonOrange,
-                          icon: Icons.bolt_rounded,
+                          typeForAsset: BeybladeType.attack,
                         ),
                       ),
                       Container(
@@ -265,7 +279,7 @@ class BeybladeCard extends StatelessWidget {
                           value: beyblade.totalDefense,
                           maxReference: 300,
                           color: AppTheme.electricBlue,
-                          icon: Icons.shield_rounded,
+                          typeForAsset: BeybladeType.defense,
                         ),
                       ),
                       Container(
@@ -280,7 +294,7 @@ class BeybladeCard extends StatelessWidget {
                           value: beyblade.totalStamina,
                           maxReference: 300,
                           color: AppTheme.emeraldGreen,
-                          icon: Icons.hourglass_top_rounded,
+                          typeForAsset: BeybladeType.stamina,
                         ),
                       ),
                     ],
@@ -381,14 +395,14 @@ class _TotalStatBadge extends StatelessWidget {
   final int value;
   final int maxReference;
   final Color color;
-  final IconData icon;
+  final BeybladeType typeForAsset;
 
   const _TotalStatBadge({
     required this.label,
     required this.value,
     required this.maxReference,
     required this.color,
-    required this.icon,
+    required this.typeForAsset,
   });
 
   @override
@@ -403,8 +417,12 @@ class _TotalStatBadge extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(icon, size: 12, color: color),
-                const SizedBox(width: 3),
+                AppTheme.buildTypeIcon(
+                  typeForAsset,
+                  size: 12,
+                  color: color,
+                ),
+                const SizedBox(width: 4),
                 Text(
                   label,
                   style: const TextStyle(

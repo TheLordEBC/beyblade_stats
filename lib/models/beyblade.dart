@@ -1,20 +1,21 @@
 enum BeybladeType {
-  attack('Ataque', 'Attack'),
-  defense('Defensa', 'Defense'),
-  stamina('Resistencia', 'Stamina'),
-  balance('Equilibrio', 'Balance');
+  attack('Ataque', 'Attack', 'assets/icons/attack.png'),
+  defense('Defensa', 'Defense', 'assets/icons/defense.png'),
+  stamina('Resistencia', 'Stamina', 'assets/icons/stamina.png'),
+  balance('Equilibrio', 'Balance', 'assets/icons/balance.png');
 
-  final String labelEs;
-  final String labelEn;
+  final String displayName;
+  final String englishName;
+  final String assetPath;
 
-  const BeybladeType(this.labelEs, this.labelEn);
+  const BeybladeType(this.displayName, this.englishName, this.assetPath);
 
   static BeybladeType fromString(String value) {
     final normalized = value.trim().toLowerCase();
     for (final type in BeybladeType.values) {
       if (type.name.toLowerCase() == normalized ||
-          type.labelEs.toLowerCase() == normalized ||
-          type.labelEn.toLowerCase() == normalized) {
+          type.displayName.toLowerCase() == normalized ||
+          type.englishName.toLowerCase() == normalized) {
         return type;
       }
     }
@@ -64,18 +65,15 @@ class Beyblade {
   final int losses;
   final int draws;
 
-  // Estadísticas de la Lámina (Blade) [0 - 100]
   final int bladeAttack;
   final int bladeDefense;
   final int bladeStamina;
 
-  // Estadísticas del Trinquete (Ratchet)
   final int ratchetAttack;
   final int ratchetDefense;
   final int ratchetStamina;
   final int ratchetHeight;
 
-  // Estadísticas del Piñón (Bit)
   final int bitAttack;
   final int bitDefense;
   final int bitStamina;

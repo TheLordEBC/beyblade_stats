@@ -11,16 +11,16 @@ import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
 
 enum RankingSortCategory {
-  winRate('Mejor Win Rate', Icons.emoji_events_rounded, AppTheme.goldAccent),
-  attack('Más Ataque', Icons.bolt_rounded, AppTheme.neonOrange),
-  defense('Más Defensa', Icons.shield_rounded, AppTheme.electricBlue),
-  stamina('Más Resistencia', Icons.hourglass_top_rounded, AppTheme.emeraldGreen);
+  winRate('Mejor Win Rate', null, AppTheme.goldAccent),
+  attack('Más Ataque', BeybladeType.attack, AppTheme.neonOrange),
+  defense('Más Defensa', BeybladeType.defense, AppTheme.electricBlue),
+  stamina('Más Resistencia', BeybladeType.stamina, AppTheme.emeraldGreen);
 
   final String label;
-  final IconData icon;
+  final BeybladeType? beybladeType;
   final Color accentColor;
 
-  const RankingSortCategory(this.label, this.icon, this.accentColor);
+  const RankingSortCategory(this.label, this.beybladeType, this.accentColor);
 }
 
 class RankingCategoryNotifier extends Notifier<RankingSortCategory> {
@@ -84,15 +84,24 @@ class HistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: <Widget>[
-            Icon(
-              Icons.emoji_events_rounded,
-              color: AppTheme.electricBlue,
-              size: 24,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                AppTheme.appLogoAsset,
+                width: 26,
+                height: 26,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.emoji_events_rounded,
+                  color: AppTheme.electricBlue,
+                  size: 24,
+                ),
+              ),
             ),
-            SizedBox(width: 10),
-            Text('Ranking e Historial'),
+            const SizedBox(width: 10),
+            const Text('Ranking e Historial'),
           ],
         ),
       ),
@@ -120,24 +129,29 @@ class HistoryScreen extends ConsumerWidget {
                       child: Row(
                         children: RankingSortCategory.values.map((category) {
                           final isSelected = selectedCategory == category;
+                          final chipColor = isSelected
+                              ? category.accentColor
+                              : AppTheme.textSecondary;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(
                               selected: isSelected,
                               showCheckmark: false,
-                              avatar: Icon(
-                                category.icon,
-                                size: 16,
-                                color: isSelected
-                                    ? category.accentColor
-                                    : AppTheme.textSecondary,
-                              ),
+                              avatar: category.beybladeType != null
+                                  ? AppTheme.buildTypeIcon(
+                                      category.beybladeType!,
+                                      size: 16,
+                                      color: chipColor,
+                                    )
+                                  : Icon(
+                                      Icons.emoji_events_rounded,
+                                      size: 16,
+                                      color: chipColor,
+                                    ),
                               label: Text(
                                 category.label,
                                 style: TextStyle(
-                                  color: isSelected
-                                      ? category.accentColor
-                                      : AppTheme.textSecondary,
+                                  color: chipColor,
                                   fontWeight: isSelected
                                       ? FontWeight.w800
                                       : FontWeight.w600,
@@ -425,8 +439,8 @@ class _TopPodiumSection extends StatelessWidget {
                           ),
                         )
                       else
-                        Icon(
-                          AppTheme.iconForType(bey.type),
+                        AppTheme.buildTypeIcon(
+                          bey.type,
                           size: 16,
                           color: typeColor,
                         ),

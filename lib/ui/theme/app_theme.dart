@@ -17,6 +17,8 @@ class BeyColorOption {
 class AppTheme {
   const AppTheme._();
 
+  static const String appLogoAsset = 'assets/icons/app_icon.png';
+
   static const Color background = Color(0xFF0B0E14);
   static const Color surface = Color(0xFF151B26);
   static const Color surfaceElevated = Color(0xFF1C2433);
@@ -125,6 +127,8 @@ class AppTheme {
     }
   }
 
+  static String assetForType(BeybladeType type) => type.assetPath;
+
   static IconData iconForType(BeybladeType type) {
     switch (type) {
       case BeybladeType.attack:
@@ -136,6 +140,27 @@ class AppTheme {
       case BeybladeType.balance:
         return Icons.auto_awesome_mosaic_rounded;
     }
+  }
+
+  static Widget buildTypeIcon(
+    BeybladeType type, {
+    double size = 20,
+    Color? color,
+  }) {
+    final effectiveColor = color ?? colorForType(type);
+    return Image.asset(
+      type.assetPath,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      color: effectiveColor,
+      colorBlendMode: BlendMode.srcIn,
+      errorBuilder: (_, _, _) => Icon(
+        iconForType(type),
+        size: size,
+        color: effectiveColor,
+      ),
+    );
   }
 
   static ThemeData get darkTheme {

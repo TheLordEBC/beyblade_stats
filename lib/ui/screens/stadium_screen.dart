@@ -315,10 +315,11 @@ class StadiumScreen extends ConsumerWidget {
                   color: winnerColor.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  Icons.emoji_events_rounded,
-                  color: winnerColor,
+                padding: const EdgeInsets.all(8),
+                child: AppTheme.buildTypeIcon(
+                  winnerBey.type,
                   size: 24,
+                  color: winnerColor,
                 ),
               ),
               const SizedBox(width: 12),
@@ -536,15 +537,24 @@ class StadiumScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: <Widget>[
-            Icon(
-              Icons.bolt_rounded,
-              color: AppTheme.neonOrange,
-              size: 26,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                AppTheme.appLogoAsset,
+                width: 26,
+                height: 26,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.bolt_rounded,
+                  color: AppTheme.neonOrange,
+                  size: 26,
+                ),
+              ),
             ),
-            SizedBox(width: 8),
-            Text('Estadio Beyblade'),
+            const SizedBox(width: 8),
+            const Text('Estadio Beyblade'),
           ],
         ),
         actions: <Widget>[
@@ -988,10 +998,12 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                         File(beyblade.imagePath!),
                         fit: BoxFit.cover,
                       )
-                    : Icon(
-                        AppTheme.iconForType(beyblade.type),
-                        color: accentColor,
-                        size: 28,
+                    : Center(
+                        child: AppTheme.buildTypeIcon(
+                          beyblade.type,
+                          size: 28,
+                          color: accentColor,
+                        ),
                       ),
               ),
               const SizedBox(width: 10),
@@ -1204,14 +1216,14 @@ class _BitBeastPickerModal extends StatelessWidget {
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: <Widget>[
-                                        Icon(
-                                          AppTheme.iconForType(bey.type),
+                                        AppTheme.buildTypeIcon(
+                                          bey.type,
+                                          size: 40,
                                           color: beyAccent,
-                                          size: 38,
                                         ),
-                                        const SizedBox(height: 4),
+                                        const SizedBox(height: 6),
                                         Text(
-                                          bey.type.labelEs.toUpperCase(),
+                                          bey.type.displayName.toUpperCase(),
                                           style: TextStyle(
                                             color: beyAccent,
                                             fontSize: 10,
@@ -1349,7 +1361,7 @@ class _CombatantScorePanel extends StatelessWidget {
       if (beyblade.ratchet.trim().isNotEmpty) beyblade.ratchet.trim(),
       if (beyblade.bit.trim().isNotEmpty) beyblade.bit.trim(),
     ];
-    if (parts.isEmpty) return beyblade.type.labelEs;
+    if (parts.isEmpty) return beyblade.type.displayName;
     return parts.join(' • ');
   }
 
@@ -1387,14 +1399,25 @@ class _CombatantScorePanel extends StatelessWidget {
                   color: typeColor.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(
-                  beyblade.type.labelEs.toUpperCase(),
-                  style: TextStyle(
-                    color: typeColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    AppTheme.buildTypeIcon(
+                      beyblade.type,
+                      size: 12,
+                      color: typeColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      beyblade.type.displayName.toUpperCase(),
+                      style: TextStyle(
+                        color: typeColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Text(
@@ -1566,10 +1589,15 @@ class _NotEnoughBeybladesView extends StatelessWidget {
                   color: AppTheme.neonOrange.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(
-                  Icons.sports_mma_rounded,
-                  color: AppTheme.neonOrange,
-                  size: 32,
+                padding: const EdgeInsets.all(10),
+                child: Image.asset(
+                  AppTheme.appLogoAsset,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.sports_mma_rounded,
+                    color: AppTheme.neonOrange,
+                    size: 32,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
