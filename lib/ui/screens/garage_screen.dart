@@ -351,7 +351,7 @@ class _EmptyGarageState extends StatelessWidget {
             Text(
               hasActiveFilters
                   ? 'Prueba otra búsqueda o limpia los filtros activos.'
-                  : 'Registra tu primer Beyblade X con línea BX/UX/CX, foto y estadísticas de sus piezas.',
+                  : 'Registra tu primer Beyblade X con línea BX/UX/CX, foto de Bestia Bit, color y estadísticas.',
               style: const TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 14,
@@ -392,7 +392,11 @@ class _EmptyGarageState extends StatelessWidget {
 class _BeybladeFormDraft {
   final BeybladeType type;
   final BeybladeLine line;
+  final String colorHex;
   final String? imagePath;
+  final String bladeText;
+  final String ratchetText;
+  final String bitText;
   final int bladeAttack;
   final int bladeDefense;
   final int bladeStamina;
@@ -409,7 +413,11 @@ class _BeybladeFormDraft {
   const _BeybladeFormDraft({
     this.type = BeybladeType.attack,
     this.line = BeybladeLine.bx,
+    this.colorHex = Beyblade.defaultColorHex,
     this.imagePath,
+    this.bladeText = '',
+    this.ratchetText = '',
+    this.bitText = '',
     this.bladeAttack = 50,
     this.bladeDefense = 30,
     this.bladeStamina = 30,
@@ -428,11 +436,24 @@ class _BeybladeFormDraft {
   int get totalDefense => bladeDefense + ratchetDefense + bitDefense;
   int get totalStamina => bladeStamina + ratchetStamina + bitStamina;
 
+  String get generatedName {
+    final auto = Beyblade.buildAutoName(
+      blade: bladeText,
+      ratchet: ratchetText,
+      bit: bitText,
+    );
+    return auto;
+  }
+
   factory _BeybladeFormDraft.fromBeyblade(Beyblade bey) {
     return _BeybladeFormDraft(
       type: bey.type,
       line: bey.line,
+      colorHex: bey.colorHex,
       imagePath: bey.imagePath,
+      bladeText: bey.blade.isNotEmpty ? bey.blade : bey.name,
+      ratchetText: bey.ratchet,
+      bitText: bey.bit,
       bladeAttack: bey.bladeAttack,
       bladeDefense: bey.bladeDefense,
       bladeStamina: bey.bladeStamina,
@@ -451,8 +472,12 @@ class _BeybladeFormDraft {
   _BeybladeFormDraft copyWith({
     BeybladeType? type,
     BeybladeLine? line,
+    String? colorHex,
     String? imagePath,
     bool clearImagePath = false,
+    String? bladeText,
+    String? ratchetText,
+    String? bitText,
     int? bladeAttack,
     int? bladeDefense,
     int? bladeStamina,
@@ -469,7 +494,11 @@ class _BeybladeFormDraft {
     return _BeybladeFormDraft(
       type: type ?? this.type,
       line: line ?? this.line,
+      colorHex: colorHex ?? this.colorHex,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
+      bladeText: bladeText ?? this.bladeText,
+      ratchetText: ratchetText ?? this.ratchetText,
+      bitText: bitText ?? this.bitText,
       bladeAttack: bladeAttack ?? this.bladeAttack,
       bladeDefense: bladeDefense ?? this.bladeDefense,
       bladeStamina: bladeStamina ?? this.bladeStamina,
@@ -503,12 +532,28 @@ class _BeybladeFormDraftNotifier
     state = state.copyWith(line: line);
   }
 
+  void setColorHex(String hex) {
+    state = state.copyWith(colorHex: hex.toUpperCase());
+  }
+
   void setImagePath(String? path) {
     if (path == null || path.trim().isEmpty) {
       state = state.copyWith(clearImagePath: true);
     } else {
       state = state.copyWith(imagePath: path);
     }
+  }
+
+  void setPartTexts({
+    String? bladeText,
+    String? ratchetText,
+    String? bitText,
+  }) {
+    state = state.copyWith(
+      bladeText: bladeText,
+      ratchetText: ratchetText,
+      bitText: bitText,
+    );
   }
 
   void updateStats({
@@ -560,21 +605,37 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final ImagePicker _imagePicker = ImagePicker();
 
-  late final TextEditingController _nameController;
   late final TextEditingController _bladeController;
   late final TextEditingController _ratchetController;
   late final TextEditingController _bitController;
   late final TextEditingController _notesController;
+  late final TextEditingController _autoNameController;
 
   @override
   void initState() {
     super.initState();
     final existing = widget.existing;
-    _nameController = TextEditingController(text: existing?.name ?? '');
-    _bladeController = TextEditingController(text: existing?.blade ?? '');
-    _ratchetController = TextEditingController(text: existing?.ratchet ?? '');
-    _bitController = TextEditingController(text: existing?.bit ?? '');
+    final initialBlade = (existing != null && existing.blade.isEmpty)
+        ? existing.name
+        : (existing?.blade ?? '');
+    final initialRatchet = existing?.ratchet ?? '';
+    final initialBit = existing?.bit ?? '';
+
+    _bladeController = TextEditingController(text: initialBlade);
+    _ratchetController = TextEditingController(text: initialRatchet);
+    _bitController = TextEditingController(text: initialBit);
     _notesController = TextEditingController(text: existing?.notes ?? '');
+    _autoNameController = TextEditingController(
+      text: Beyblade.buildAutoName(
+        blade: initialBlade,
+        ratchet: initialRatchet,
+        bit: initialBit,
+      ),
+    );
+
+    _bladeController.addListener(_onPartTextChanged);
+    _ratchetController.addListener(_onPartTextChanged);
+    _bitController.addListener(_onPartTextChanged);
 
     if (existing != null) {
       Future<void>.microtask(() {
@@ -586,13 +647,34 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
     }
   }
 
+  void _onPartTextChanged() {
+    final newAutoName = Beyblade.buildAutoName(
+      blade: _bladeController.text,
+      ratchet: _ratchetController.text,
+      bit: _bitController.text,
+    );
+    if (_autoNameController.text != newAutoName) {
+      _autoNameController.text = newAutoName;
+    }
+    if (mounted) {
+      ref.read(_beybladeFormDraftProvider.notifier).setPartTexts(
+            bladeText: _bladeController.text,
+            ratchetText: _ratchetController.text,
+            bitText: _bitController.text,
+          );
+    }
+  }
+
   @override
   void dispose() {
-    _nameController.dispose();
+    _bladeController.removeListener(_onPartTextChanged);
+    _ratchetController.removeListener(_onPartTextChanged);
+    _bitController.removeListener(_onPartTextChanged);
     _bladeController.dispose();
     _ratchetController.dispose();
     _bitController.dispose();
     _notesController.dispose();
+    _autoNameController.dispose();
     super.dispose();
   }
 
@@ -632,11 +714,31 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
     final draft = ref.read(_beybladeFormDraftProvider);
     final existing = widget.existing;
 
+    final generatedName = Beyblade.buildAutoName(
+      blade: _bladeController.text,
+      ratchet: _ratchetController.text,
+      bit: _bitController.text,
+    );
+
+    if (generatedName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFFEF4444),
+          content: Text(
+            'Ingresa al menos la Lámina (Blade), Trinquete o Piñón para generar el nombre del Beyblade.',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+      return;
+    }
+
     final beyblade = Beyblade(
       id: existing?.id,
-      name: _nameController.text.trim(),
+      name: generatedName,
       type: draft.type,
       line: draft.line,
+      colorHex: draft.colorHex,
       imagePath: draft.imagePath,
       blade: _bladeController.text.trim(),
       ratchet: _ratchetController.text.trim(),
@@ -678,6 +780,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
     final draftNotifier = ref.read(_beybladeFormDraftProvider.notifier);
     final isEditing = widget.existing != null;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final selectedAccentColor = AppTheme.parseColorHex(draft.colorHex);
 
     final hasValidImage = draft.imagePath != null &&
         draft.imagePath!.trim().isNotEmpty &&
@@ -685,7 +788,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.9,
+      initialChildSize: 0.92,
       minChildSize: 0.6,
       maxChildSize: 0.96,
       builder: (context, scrollController) {
@@ -726,7 +829,9 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                       decoration: BoxDecoration(
                         color: AppTheme.background,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.borderSubtle),
+                        border: Border.all(
+                          color: selectedAccentColor.withValues(alpha: 0.6),
+                        ),
                       ),
                       child: Text(
                         'ATQ ${draft.totalAttack} • DEF ${draft.totalDefense} • RES ${draft.totalStamina}',
@@ -740,27 +845,35 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Selector de Imagen Local (Cámara / Galería)
+                // Selector de Imagen Local (Avatar / Bestia Bit)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppTheme.background,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.borderSubtle),
+                    border: Border.all(
+                      color: selectedAccentColor.withValues(alpha: 0.55),
+                      width: 1.2,
+                    ),
                   ),
                   child: Row(
                     children: <Widget>[
                       Container(
-                        width: 68,
-                        height: 68,
+                        width: 72,
+                        height: 72,
                         decoration: BoxDecoration(
-                          color: AppTheme.surface,
+                          color: selectedAccentColor.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppTheme.colorForType(draft.type)
-                                .withValues(alpha: 0.5),
-                            width: 1.5,
+                            color: selectedAccentColor,
+                            width: 2,
                           ),
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: selectedAccentColor.withValues(alpha: 0.3),
+                              blurRadius: 12,
+                            ),
+                          ],
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: hasValidImage
@@ -770,8 +883,8 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                               )
                             : Icon(
                                 AppTheme.iconForType(draft.type),
-                                color: AppTheme.colorForType(draft.type),
-                                size: 32,
+                                color: selectedAccentColor,
+                                size: 34,
                               ),
                       ),
                       const SizedBox(width: 14),
@@ -780,7 +893,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             const Text(
-                              'Fotografía del Beyblade',
+                              'Avatar / Bestia Bit',
                               style: TextStyle(
                                 color: AppTheme.textPrimary,
                                 fontSize: 14,
@@ -847,19 +960,66 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _nameController,
-                  style: const TextStyle(color: AppTheme.textPrimary),
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre del Beyblade *',
-                    hintText: 'Ej. Dran Buster 1-60A',
+                // Selector de 9 Colores de Beyblade
+                const Text(
+                  'Color Principal del Beyblade',
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Ingresa el nombre del Beyblade';
-                    }
-                    return null;
-                  },
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: AppTheme.beybladeColorPalette.map((option) {
+                    final isSelected =
+                        draft.colorHex.toUpperCase() == option.hex.toUpperCase();
+                    return Tooltip(
+                      message: '${option.label} (${option.hex})',
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          draftNotifier.setColorHex(option.hex);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: option.color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isSelected
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.2),
+                              width: isSelected ? 3.0 : 1.2,
+                            ),
+                            boxShadow: isSelected
+                                ? <BoxShadow>[
+                                    BoxShadow(
+                                      color:
+                                          option.color.withValues(alpha: 0.65),
+                                      blurRadius: 12,
+                                      spreadRadius: 1,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: isSelected
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  size: 20,
+                                  color: option.hex == '#FDD835'
+                                      ? Colors.black87
+                                      : Colors.white,
+                                )
+                              : null,
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 16),
                 // Selector Segmentado de Línea (BX / UX / CX)
@@ -961,9 +1121,17 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     controller: _bladeController,
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
-                      labelText: 'Nombre de la Lámina (Blade)',
-                      hintText: 'Ej. Dran Sword / Wizard Rod',
+                      labelText: 'Nombre de la Lámina (Blade) *',
+                      hintText: 'Ej. DranSword / WizardRod',
                     ),
+                    validator: (value) {
+                      if ((value == null || value.trim().isEmpty) &&
+                          _ratchetController.text.trim().isEmpty &&
+                          _bitController.text.trim().isEmpty) {
+                        return 'Ingresa la Lámina (Blade) para generar el nombre';
+                      }
+                      return null;
+                    },
                   ),
                   sliders: <Widget>[
                     _StatSliderRow(
@@ -1044,8 +1212,8 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     controller: _bitController,
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
-                      labelText: 'Nombre del Piñón (Bit)',
-                      hintText: 'Ej. Flat (F) / Ball (B) / Rush (R)',
+                      labelText: 'Código o Nombre del Piñón (Bit)',
+                      hintText: 'Ej. F / B / R / LF',
                     ),
                   ),
                   sliders: <Widget>[
@@ -1096,13 +1264,49 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                     hintText: 'Ej. Lanzamiento inclinado para Xtreme Dash...',
                   ),
                 ),
+                const SizedBox(height: 16),
+                // Campo de solo lectura inferior: Nombre del Bey generado automáticamente
+                TextFormField(
+                  controller: _autoNameController,
+                  readOnly: true,
+                  style: TextStyle(
+                    color: selectedAccentColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Nombre del Bey (Generado automáticamente)',
+                    hintText: 'Completa Blade, Ratchet y Bit arriba...',
+                    prefixIcon: Icon(
+                      Icons.auto_fix_high_rounded,
+                      color: selectedAccentColor,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: selectedAccentColor.withValues(alpha: 0.65),
+                        width: 1.4,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: selectedAccentColor,
+                        width: 1.8,
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.electricBlue,
-                      foregroundColor: const Color(0xFF04131A),
+                      backgroundColor: selectedAccentColor,
+                      foregroundColor: draft.colorHex == '#FDD835'
+                          ? Colors.black87
+                          : Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),

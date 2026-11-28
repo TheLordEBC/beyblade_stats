@@ -30,21 +30,28 @@ class BeybladeCard extends StatelessWidget {
     return parts.join(' • ');
   }
 
-  Widget _buildAvatar(Color typeColor, IconData typeIcon) {
+  Widget _buildAvatar(Color accentColor, IconData typeIcon) {
     final path = beyblade.imagePath;
     final hasValidFile =
         path != null && path.trim().isNotEmpty && File(path).existsSync();
 
     return Container(
-      width: 52,
-      height: 52,
+      width: 54,
+      height: 54,
       decoration: BoxDecoration(
-        color: typeColor.withValues(alpha: 0.14),
+        color: accentColor.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: typeColor.withValues(alpha: 0.45),
-          width: 1.2,
+          color: accentColor.withValues(alpha: 0.75),
+          width: 1.5,
         ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: accentColor.withValues(alpha: 0.25),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: hasValidFile
@@ -53,13 +60,13 @@ class BeybladeCard extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Icon(
                 typeIcon,
-                color: typeColor,
+                color: accentColor,
                 size: 24,
               ),
             )
           : Icon(
               typeIcon,
-              color: typeColor,
+              color: accentColor,
               size: 24,
             ),
     );
@@ -67,6 +74,7 @@ class BeybladeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final beyAccent = AppTheme.accentForBeyblade(beyblade);
     final typeColor = AppTheme.colorForType(beyblade.type);
     final lineColor = AppTheme.colorForLine(beyblade.line);
     final typeIcon = AppTheme.iconForType(beyblade.type);
@@ -78,13 +86,13 @@ class BeybladeCard extends StatelessWidget {
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: typeColor.withValues(alpha: 0.28),
-          width: 1,
+          color: beyAccent.withValues(alpha: 0.65),
+          width: 1.4,
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 12,
+            color: beyAccent.withValues(alpha: 0.12),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
@@ -107,7 +115,7 @@ class BeybladeCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _buildAvatar(typeColor, typeIcon),
+                    _buildAvatar(beyAccent, typeIcon),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -138,7 +146,20 @@ class BeybladeCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: beyAccent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.6),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
                               Expanded(
                                 child: Text(
                                   beyblade.name,
@@ -320,7 +341,7 @@ class BeybladeCard extends StatelessWidget {
                           style: TextStyle(
                             color: beyblade.totalMatches == 0
                                 ? AppTheme.textSecondary
-                                : typeColor,
+                                : beyAccent,
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                           ),
@@ -341,7 +362,7 @@ class BeybladeCard extends StatelessWidget {
                         value: animatedValue,
                         minHeight: 7,
                         backgroundColor: AppTheme.background,
-                        valueColor: AlwaysStoppedAnimation<Color>(typeColor),
+                        valueColor: AlwaysStoppedAnimation<Color>(beyAccent),
                       );
                     },
                   ),

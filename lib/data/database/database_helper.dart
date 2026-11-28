@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -43,6 +43,7 @@ class DatabaseHelper {
         name TEXT NOT NULL,
         type TEXT NOT NULL,
         line TEXT NOT NULL DEFAULT 'BX',
+        color_hex TEXT NOT NULL DEFAULT '#1565C0',
         image_path TEXT,
         blade TEXT NOT NULL DEFAULT '',
         ratchet TEXT NOT NULL DEFAULT '',
@@ -84,15 +85,15 @@ class DatabaseHelper {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      final existingColumnsResult = await db.rawQuery(
-        'PRAGMA table_info($tableBeyblades)',
-      );
-      final existingColumnNames = existingColumnsResult
-          .map((row) => (row['name'] as String?) ?? '')
-          .toSet();
+    final existingColumnsResult = await db.rawQuery(
+      'PRAGMA table_info($tableBeyblades)',
+    );
+    final existingColumnNames = existingColumnsResult
+        .map((row) => (row['name'] as String?) ?? '')
+        .toSet();
 
-      final migrations = <String, String>{
+    if (oldVersion < 2) {
+      final v2Migrations = <String, String>{
         'line': "TEXT NOT NULL DEFAULT 'BX'",
         'image_path': 'TEXT',
         'blade_attack': 'INTEGER NOT NULL DEFAULT 0',
@@ -109,12 +110,21 @@ class DatabaseHelper {
         'bit_burst': 'INTEGER NOT NULL DEFAULT 0',
       };
 
-      for (final entry in migrations.entries) {
+      for (final entry in v2Migrations.entries) {
         if (!existingColumnNames.contains(entry.key)) {
           await db.execute(
             'ALTER TABLE $tableBeyblades ADD COLUMN ${entry.key} ${entry.value}',
           );
+          existingColumnNames.add(entry.key);
         }
+      }
+    }
+
+    if (oldVersion < 3) {
+      if (!existingColumnNames.contains('color_hex')) {
+        await db.execute(
+          "ALTER TABLE $tableBeyblades ADD COLUMN color_hex TEXT NOT NULL DEFAULT '#1565C0'",
+        );
       }
     }
   }

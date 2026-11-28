@@ -2,6 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../models/beyblade.dart';
 
+class BeyColorOption {
+  final String label;
+  final String hex;
+  final Color color;
+
+  const BeyColorOption({
+    required this.label,
+    required this.hex,
+    required this.color,
+  });
+}
+
 class AppTheme {
   const AppTheme._();
 
@@ -19,6 +31,75 @@ class AppTheme {
   static const Color textPrimary = Color(0xFFF3F6FA);
   static const Color textSecondary = Color(0xFF94A3B8);
   static const Color textMuted = Color(0xFF64748B);
+
+  static const List<BeyColorOption> beybladeColorPalette = <BeyColorOption>[
+    BeyColorOption(
+      label: 'Azul fuerte',
+      hex: '#1565C0',
+      color: Color(0xFF1565C0),
+    ),
+    BeyColorOption(
+      label: 'Azul claro',
+      hex: '#29B6F6',
+      color: Color(0xFF29B6F6),
+    ),
+    BeyColorOption(
+      label: 'Verde claro',
+      hex: '#66BB6A',
+      color: Color(0xFF66BB6A),
+    ),
+    BeyColorOption(
+      label: 'Verde oscuro',
+      hex: '#1B5E20',
+      color: Color(0xFF1B5E20),
+    ),
+    BeyColorOption(
+      label: 'Amarillo',
+      hex: '#FDD835',
+      color: Color(0xFFFDD835),
+    ),
+    BeyColorOption(
+      label: 'Morado',
+      hex: '#8E24AA',
+      color: Color(0xFF8E24AA),
+    ),
+    BeyColorOption(
+      label: 'Rojo',
+      hex: '#E53935',
+      color: Color(0xFFE53935),
+    ),
+    BeyColorOption(
+      label: 'Gris oscuro',
+      hex: '#424242',
+      color: Color(0xFF424242),
+    ),
+    BeyColorOption(
+      label: 'Café',
+      hex: '#6D4C41',
+      color: Color(0xFF6D4C41),
+    ),
+  ];
+
+  static Color parseColorHex(String? hexString, {Color? fallback}) {
+    if (hexString != null && hexString.trim().isNotEmpty) {
+      final cleaned = hexString.trim().toUpperCase().replaceAll('#', '');
+      if (cleaned.length == 6) {
+        final parsed = int.tryParse('FF$cleaned', radix: 16);
+        if (parsed != null) return Color(parsed);
+      } else if (cleaned.length == 8) {
+        final parsed = int.tryParse(cleaned, radix: 16);
+        if (parsed != null) return Color(parsed);
+      }
+    }
+    return fallback ?? const Color(0xFF1565C0);
+  }
+
+  static Color accentForBeyblade(Beyblade beyblade) {
+    return parseColorHex(
+      beyblade.colorHex,
+      fallback: colorForType(beyblade.type),
+    );
+  }
 
   static Color colorForType(BeybladeType type) {
     switch (type) {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,7 +102,9 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     final current2Valid =
         state.beyblade2Id != null && validIds.contains(state.beyblade2Id);
 
-    if (current1Valid && current2Valid && state.beyblade1Id != state.beyblade2Id) {
+    if (current1Valid &&
+        current2Valid &&
+        state.beyblade1Id != state.beyblade2Id) {
       return;
     }
 
@@ -165,11 +169,10 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
   }
 
   void setTargetPoints(int target) {
-    final newState = state.copyWith(
+    state = state.copyWith(
       targetPoints: target,
       victoryDialogTriggered: false,
     );
-    state = newState;
   }
 
   void addPoints(int playerNumber, FinishType finishType) {
@@ -247,6 +250,34 @@ class StadiumScreen extends ConsumerWidget {
     return null;
   }
 
+  Future<void> _openBitBeastPickerModal({
+    required BuildContext context,
+    required int playerNumber,
+    required List<Beyblade> beyblades,
+    required int? selectedId,
+    required int? opponentId,
+    required ValueChanged<int> onSelected,
+  }) async {
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surface,
+      builder: (sheetContext) {
+        return _BitBeastPickerModal(
+          playerNumber: playerNumber,
+          beyblades: beyblades,
+          selectedId: selectedId,
+          opponentId: opponentId,
+          onSelected: (id) {
+            onSelected(id);
+            Navigator.of(sheetContext).pop();
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _showVictoryDialog({
     required BuildContext context,
     required WidgetRef ref,
@@ -256,7 +287,9 @@ class StadiumScreen extends ConsumerWidget {
   }) async {
     final winnerId = battleState.leadingWinnerId;
     final winnerBey = winnerId == bey1.id ? bey1 : bey2;
-    final winnerColor = AppTheme.colorForType(winnerBey.type);
+    final winnerColor = AppTheme.accentForBeyblade(winnerBey);
+    final bey1Color = AppTheme.accentForBeyblade(bey1);
+    final bey2Color = AppTheme.accentForBeyblade(bey2);
 
     HapticFeedback.heavyImpact();
 
@@ -269,8 +302,8 @@ class StadiumScreen extends ConsumerWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
             side: BorderSide(
-              color: winnerColor.withValues(alpha: 0.65),
-              width: 1.5,
+              color: winnerColor.withValues(alpha: 0.75),
+              width: 1.6,
             ),
           ),
           title: Row(
@@ -334,7 +367,7 @@ class StadiumScreen extends ConsumerWidget {
                             bey1.name,
                             style: TextStyle(
                               color: winnerId == bey1.id
-                                  ? AppTheme.electricBlue
+                                  ? bey1Color
                                   : AppTheme.textPrimary,
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
@@ -373,7 +406,7 @@ class StadiumScreen extends ConsumerWidget {
                             bey2.name,
                             style: TextStyle(
                               color: winnerId == bey2.id
-                                  ? AppTheme.neonOrange
+                                  ? bey2Color
                                   : AppTheme.textPrimary,
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
@@ -413,7 +446,9 @@ class StadiumScreen extends ConsumerWidget {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: winnerColor,
-                foregroundColor: const Color(0xFF04131A),
+                foregroundColor: winnerBey.colorHex == '#FDD835'
+                    ? Colors.black87
+                    : Colors.white,
               ),
               onPressed: () async {
                 final id1 = bey1.id;
@@ -553,9 +588,7 @@ class StadiumScreen extends ConsumerWidget {
 
           final valid1 = _findById(beyblades, battleState.beyblade1Id);
           final valid2 = _findById(beyblades, battleState.beyblade2Id);
-          if (valid1 == null ||
-              valid2 == null ||
-              valid1.id == valid2.id) {
+          if (valid1 == null || valid2 == null || valid1.id == valid2.id) {
             Future<void>.microtask(() {
               ref
                   .read(stadiumBattleProvider.notifier)
@@ -567,62 +600,85 @@ class StadiumScreen extends ConsumerWidget {
           final bey2 =
               (valid2 != null && valid2.id != bey1.id) ? valid2 : beyblades[1];
 
+          final bey1Accent = AppTheme.accentForBeyblade(bey1);
+          final bey2Accent = AppTheme.accentForBeyblade(bey2);
+
           final lastAction = battleState.actionHistory.isNotEmpty
               ? battleState.actionHistory.last
               : null;
 
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
               child: Column(
                 children: <Widget>[
+                  // Selector Visual con Fotos de Avatar / Bestia Bit
                   Row(
                     children: <Widget>[
                       Expanded(
-                        child: _BeybladeSelectorDropdown(
-                          label: 'BLADER 1',
-                          accentColor: AppTheme.electricBlue,
-                          selectedId: bey1.id,
-                          disabledId: bey2.id,
-                          beyblades: beyblades,
-                          onChanged: (id) {
-                            HapticFeedback.selectionClick();
-                            ref
-                                .read(stadiumBattleProvider.notifier)
-                                .selectBeyblade1(id);
-                          },
+                        child: _BitBeastAvatarSelectorCard(
+                          playerLabel: 'BLADER 1',
+                          beyblade: bey1,
+                          accentColor: bey1Accent,
+                          onTap: () => _openBitBeastPickerModal(
+                            context: context,
+                            playerNumber: 1,
+                            beyblades: beyblades,
+                            selectedId: bey1.id,
+                            opponentId: bey2.id,
+                            onSelected: (id) {
+                              ref
+                                  .read(stadiumBattleProvider.notifier)
+                                  .selectBeyblade1(id);
+                            },
+                          ),
                         ),
                       ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          'VS',
-                          style: TextStyle(
-                            color: AppTheme.textMuted,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: const Text(
+                            'VS',
+                            style: TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1,
+                            ),
                           ),
                         ),
                       ),
                       Expanded(
-                        child: _BeybladeSelectorDropdown(
-                          label: 'BLADER 2',
-                          accentColor: AppTheme.neonOrange,
-                          selectedId: bey2.id,
-                          disabledId: bey1.id,
-                          beyblades: beyblades,
-                          onChanged: (id) {
-                            HapticFeedback.selectionClick();
-                            ref
-                                .read(stadiumBattleProvider.notifier)
-                                .selectBeyblade2(id);
-                          },
+                        child: _BitBeastAvatarSelectorCard(
+                          playerLabel: 'BLADER 2',
+                          beyblade: bey2,
+                          accentColor: bey2Accent,
+                          onTap: () => _openBitBeastPickerModal(
+                            context: context,
+                            playerNumber: 2,
+                            beyblades: beyblades,
+                            selectedId: bey2.id,
+                            opponentId: bey1.id,
+                            onSelected: (id) {
+                              ref
+                                  .read(stadiumBattleProvider.notifier)
+                                  .selectBeyblade2(id);
+                            },
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Expanded(
                     child: Row(
                       children: <Widget>[
@@ -632,7 +688,7 @@ class StadiumScreen extends ConsumerWidget {
                             beyblade: bey1,
                             score: battleState.score1,
                             targetPoints: battleState.targetPoints,
-                            panelAccent: AppTheme.electricBlue,
+                            panelAccent: bey1Accent,
                             onScoreFinish: (finishType) {
                               HapticFeedback.mediumImpact();
                               ref
@@ -648,7 +704,7 @@ class StadiumScreen extends ConsumerWidget {
                             beyblade: bey2,
                             score: battleState.score2,
                             targetPoints: battleState.targetPoints,
-                            panelAccent: AppTheme.neonOrange,
+                            panelAccent: bey2Accent,
                             onScoreFinish: (finishType) {
                               HapticFeedback.mediumImpact();
                               ref
@@ -865,6 +921,369 @@ class StadiumScreen extends ConsumerWidget {
   }
 }
 
+class _BitBeastAvatarSelectorCard extends StatelessWidget {
+  final String playerLabel;
+  final Beyblade beyblade;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _BitBeastAvatarSelectorCard({
+    required this.playerLabel,
+    required this.beyblade,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lineColor = AppTheme.colorForLine(beyblade.line);
+    final hasValidPhoto = beyblade.imagePath != null &&
+        beyblade.imagePath!.trim().isNotEmpty &&
+        File(beyblade.imagePath!).existsSync();
+
+    return Material(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: accentColor.withValues(alpha: 0.75),
+              width: 1.5,
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: accentColor.withValues(alpha: 0.2),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: accentColor,
+                    width: 2,
+                  ),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.4),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: hasValidPhoto
+                    ? Image.file(
+                        File(beyblade.imagePath!),
+                        fit: BoxFit.cover,
+                      )
+                    : Icon(
+                        AppTheme.iconForType(beyblade.type),
+                        color: accentColor,
+                        size: 28,
+                      ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Text(
+                          playerLabel,
+                          style: TextStyle(
+                            color: accentColor,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: lineColor.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: lineColor.withValues(alpha: 0.55),
+                            ),
+                          ),
+                          child: Text(
+                            beyblade.line.code,
+                            style: TextStyle(
+                              color: lineColor,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      beyblade.name,
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: <Widget>[
+                        const Text(
+                          'Cambiar Bey',
+                          style: TextStyle(
+                            color: AppTheme.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 13,
+                          color: accentColor,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BitBeastPickerModal extends StatelessWidget {
+  final int playerNumber;
+  final List<Beyblade> beyblades;
+  final int? selectedId;
+  final int? opponentId;
+  final ValueChanged<int> onSelected;
+
+  const _BitBeastPickerModal({
+    required this.playerNumber,
+    required this.beyblades,
+    required this.selectedId,
+    required this.opponentId,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final availableBeyblades = beyblades
+        .where((b) => b.id != null && b.id != opponentId)
+        .toList();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppTheme.borderSubtle,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Elegir Bestia Bit • Blader $playerNumber',
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Toca un Beyblade para enviarlo al Estadio con su color de combate.',
+            style: TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.55,
+            ),
+            child: GridView.builder(
+              shrinkWrap: true,
+              itemCount: availableBeyblades.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.92,
+              ),
+              itemBuilder: (context, index) {
+                final bey = availableBeyblades[index];
+                final isSelected = bey.id == selectedId;
+                final beyAccent = AppTheme.accentForBeyblade(bey);
+                final lineColor = AppTheme.colorForLine(bey.line);
+                final hasPhoto = bey.imagePath != null &&
+                    bey.imagePath!.trim().isNotEmpty &&
+                    File(bey.imagePath!).existsSync();
+
+                return Material(
+                  color: AppTheme.background,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onSelected(bey.id!);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: isSelected
+                              ? beyAccent
+                              : beyAccent.withValues(alpha: 0.45),
+                          width: isSelected ? 2.4 : 1.2,
+                        ),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: beyAccent.withValues(
+                              alpha: isSelected ? 0.35 : 0.12,
+                            ),
+                            blurRadius: isSelected ? 16 : 8,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: beyAccent.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: beyAccent.withValues(alpha: 0.8),
+                                  width: 1.5,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: hasPhoto
+                                  ? Image.file(
+                                      File(bey.imagePath!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: <Widget>[
+                                        Icon(
+                                          AppTheme.iconForType(bey.type),
+                                          color: beyAccent,
+                                          size: 38,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          bey.type.labelEs.toUpperCase(),
+                                          style: TextStyle(
+                                            color: beyAccent,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            bey.name,
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: <Widget>[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: lineColor.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: lineColor.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                child: Text(
+                                  bey.line.code,
+                                  style: TextStyle(
+                                    color: lineColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${bey.wins}W - ${bey.losses}L',
+                                style: const TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TargetPointChip extends StatelessWidget {
   final int points;
   final bool isSelected;
@@ -902,91 +1321,6 @@ class _TargetPointChip extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BeybladeSelectorDropdown extends StatelessWidget {
-  final String label;
-  final Color accentColor;
-  final int? selectedId;
-  final int? disabledId;
-  final List<Beyblade> beyblades;
-  final ValueChanged<int?> onChanged;
-
-  const _BeybladeSelectorDropdown({
-    required this.label,
-    required this.accentColor,
-    required this.selectedId,
-    required this.disabledId,
-    required this.beyblades,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final availableItems = beyblades
-        .where((bey) => bey.id != null && bey.id != disabledId)
-        .toList();
-
-    final effectiveValue = availableItems.any((b) => b.id == selectedId)
-        ? selectedId
-        : (availableItems.isNotEmpty ? availableItems.first.id : null);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.4),
-          width: 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            label,
-            style: TextStyle(
-              color: accentColor,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 2),
-          DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
-              value: effectiveValue,
-              isExpanded: true,
-              isDense: true,
-              dropdownColor: AppTheme.surfaceElevated,
-              icon: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: accentColor,
-                size: 20,
-              ),
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-              items: availableItems.map((bey) {
-                return DropdownMenuItem<int>(
-                  value: bey.id,
-                  child: Text(
-                    bey.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                );
-              }).toList(),
-              onChanged: onChanged,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1030,12 +1364,12 @@ class _CombatantScorePanel extends StatelessWidget {
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: panelAccent.withValues(alpha: 0.45),
-          width: 1.4,
+          color: panelAccent.withValues(alpha: 0.7),
+          width: 1.6,
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: panelAccent.withValues(alpha: 0.08),
+            color: panelAccent.withValues(alpha: 0.14),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -1119,8 +1453,8 @@ class _CombatantScorePanel extends StatelessWidget {
                     height: 1.0,
                     shadows: <Shadow>[
                       Shadow(
-                        color: panelAccent.withValues(alpha: 0.35),
-                        blurRadius: 20,
+                        color: panelAccent.withValues(alpha: 0.45),
+                        blurRadius: 22,
                       ),
                     ],
                   ),

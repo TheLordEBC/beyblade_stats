@@ -53,8 +53,8 @@ class MainNavigationShell extends ConsumerWidget {
     final currentIndex = ref.watch(navigationIndexProvider);
 
     const screens = <Widget>[
-      GarageScreen(),
       StadiumScreen(),
+      GarageScreen(),
       CompareScreen(),
       HistoryScreen(),
     ];
@@ -78,14 +78,14 @@ class MainNavigationShell extends ConsumerWidget {
           },
           destinations: const <NavigationDestination>[
             NavigationDestination(
-              icon: Icon(Icons.shield_outlined),
-              selectedIcon: Icon(Icons.shield_rounded),
-              label: 'Garaje',
-            ),
-            NavigationDestination(
               icon: Icon(Icons.bolt_outlined),
               selectedIcon: Icon(Icons.bolt_rounded),
               label: 'Estadio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.shield_outlined),
+              selectedIcon: Icon(Icons.shield_rounded),
+              label: 'Garaje',
             ),
             NavigationDestination(
               icon: Icon(Icons.compare_arrows_rounded),

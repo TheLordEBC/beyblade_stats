@@ -48,10 +48,13 @@ enum BeybladeLine {
 }
 
 class Beyblade {
+  static const String defaultColorHex = '#1565C0';
+
   final int? id;
   final String name;
   final BeybladeType type;
   final BeybladeLine line;
+  final String colorHex;
   final String? imagePath;
   final String blade;
   final String ratchet;
@@ -84,6 +87,7 @@ class Beyblade {
     required this.name,
     required this.type,
     this.line = BeybladeLine.bx,
+    this.colorHex = defaultColorHex,
     this.imagePath,
     this.blade = '',
     this.ratchet = '',
@@ -106,6 +110,19 @@ class Beyblade {
     this.bitBurst = 0,
   });
 
+  static String buildAutoName({
+    required String blade,
+    required String ratchet,
+    required String bit,
+  }) {
+    final parts = <String>[
+      if (blade.trim().isNotEmpty) blade.trim(),
+      if (ratchet.trim().isNotEmpty) ratchet.trim(),
+      if (bit.trim().isNotEmpty) bit.trim(),
+    ];
+    return parts.join(' ').trim();
+  }
+
   int get totalMatches => wins + losses + draws;
 
   double get winRate {
@@ -126,6 +143,7 @@ class Beyblade {
       'name': name,
       'type': type.name,
       'line': line.code,
+      'color_hex': colorHex,
       'image_path': imagePath,
       'blade': blade,
       'ratchet': ratchet,
@@ -158,11 +176,15 @@ class Beyblade {
 
   factory Beyblade.fromMap(Map<String, Object?> map) {
     final rawImagePath = map['image_path'] as String?;
+    final rawColorHex = map['color_hex'] as String?;
     return Beyblade(
       id: map['id'] as int?,
       name: (map['name'] as String?) ?? '',
       type: BeybladeType.fromString((map['type'] as String?) ?? 'balance'),
       line: BeybladeLine.fromString(map['line'] as String?),
+      colorHex: (rawColorHex != null && rawColorHex.trim().isNotEmpty)
+          ? rawColorHex.trim().toUpperCase()
+          : defaultColorHex,
       imagePath: (rawImagePath != null && rawImagePath.trim().isNotEmpty)
           ? rawImagePath
           : null,
@@ -193,6 +215,7 @@ class Beyblade {
     String? name,
     BeybladeType? type,
     BeybladeLine? line,
+    String? colorHex,
     String? imagePath,
     bool clearImagePath = false,
     String? blade,
@@ -220,6 +243,7 @@ class Beyblade {
       name: name ?? this.name,
       type: type ?? this.type,
       line: line ?? this.line,
+      colorHex: colorHex ?? this.colorHex,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       blade: blade ?? this.blade,
       ratchet: ratchet ?? this.ratchet,
@@ -251,6 +275,7 @@ class Beyblade {
         other.name == name &&
         other.type == type &&
         other.line == line &&
+        other.colorHex == colorHex &&
         other.imagePath == imagePath &&
         other.blade == blade &&
         other.ratchet == ratchet &&
@@ -279,6 +304,7 @@ class Beyblade {
         name,
         type,
         line,
+        colorHex,
         imagePath,
         blade,
         ratchet,
