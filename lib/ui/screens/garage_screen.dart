@@ -417,6 +417,8 @@ class _EmptyGarageState extends StatelessWidget {
 
 class _BeybladeFormDraft {
   final BeybladeType type;
+  final BeybladeType bitType;
+  final bool hasManualBitType;
   final BeybladeLine line;
   final SpinDirection spinDirection;
   final String colorHex;
@@ -439,6 +441,8 @@ class _BeybladeFormDraft {
 
   const _BeybladeFormDraft({
     this.type = BeybladeType.attack,
+    this.bitType = BeybladeType.attack,
+    this.hasManualBitType = false,
     this.line = BeybladeLine.bx,
     this.spinDirection = SpinDirection.right,
     this.colorHex = Beyblade.defaultColorHex,
@@ -475,6 +479,8 @@ class _BeybladeFormDraft {
   factory _BeybladeFormDraft.fromBeyblade(Beyblade bey) {
     return _BeybladeFormDraft(
       type: bey.type,
+      bitType: bey.bitType,
+      hasManualBitType: bey.bitType != bey.type,
       line: bey.line,
       spinDirection: bey.spinDirection,
       colorHex: bey.colorHex,
@@ -499,6 +505,8 @@ class _BeybladeFormDraft {
 
   _BeybladeFormDraft copyWith({
     BeybladeType? type,
+    BeybladeType? bitType,
+    bool? hasManualBitType,
     BeybladeLine? line,
     SpinDirection? spinDirection,
     String? colorHex,
@@ -522,6 +530,8 @@ class _BeybladeFormDraft {
   }) {
     return _BeybladeFormDraft(
       type: type ?? this.type,
+      bitType: bitType ?? this.bitType,
+      hasManualBitType: hasManualBitType ?? this.hasManualBitType,
       line: line ?? this.line,
       spinDirection: spinDirection ?? this.spinDirection,
       colorHex: colorHex ?? this.colorHex,
@@ -554,8 +564,18 @@ class _BeybladeFormDraftNotifier
     state = _BeybladeFormDraft.fromBeyblade(beyblade);
   }
 
-  void setType(BeybladeType type) {
-    state = state.copyWith(type: type);
+  void setBladeType(BeybladeType type) {
+    state = state.copyWith(
+      type: type,
+      bitType: state.hasManualBitType ? state.bitType : type,
+    );
+  }
+
+  void setBitTypeManually(BeybladeType bitType) {
+    state = state.copyWith(
+      bitType: bitType,
+      hasManualBitType: true,
+    );
   }
 
   void setLine(BeybladeLine line) {
@@ -774,6 +794,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
       id: existing?.id,
       name: generatedName,
       type: draft.type,
+      bitType: draft.bitType,
       line: draft.line,
       spinDirection: draft.spinDirection,
       colorHex: draft.colorHex,
@@ -1150,67 +1171,76 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   },
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Tipo de Combate',
-                  style: TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: BeybladeType.values.map((type) {
-                    final color = AppTheme.colorForType(type);
-                    final isSelected = draft.type == type;
-                    return ChoiceChip(
-                      selected: isSelected,
-                      showCheckmark: false,
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          AppTheme.buildTypeIcon(
-                            type,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            type.displayName,
-                            style: TextStyle(
-                              color:
-                                  isSelected ? color : AppTheme.textSecondary,
-                              fontWeight: isSelected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      backgroundColor: AppTheme.background,
-                      selectedColor: color.withValues(alpha: 0.2),
-                      side: BorderSide(
-                        color: isSelected
-                            ? color.withValues(alpha: 0.85)
-                            : AppTheme.borderSubtle,
-                        width: isSelected ? 1.4 : 1,
-                      ),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        draftNotifier.setType(type);
-                      },
-                    );
-                  }).toList(),
-                ),
                 const SizedBox(height: 18),
-                // 1. Sección Lámina (Blade)
+                // 1. Sección Lámina (Blade) con "Tipo de Lámina"
                 _PartStatsSectionCard(
                   title: '1. Lámina (Blade)',
-                  accentColor: AppTheme.attackTypeBlue,
+                  accentColor: AppTheme.colorForType(draft.type),
                   leadingIcon: AppTheme.buildTypeIcon(
-                    BeybladeType.attack,
+                    draft.type,
                     size: 18,
+                  ),
+                  typeSelector: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Tipo de Lámina',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: BeybladeType.values.map((type) {
+                          final color = AppTheme.colorForType(type);
+                          final isSelected = draft.type == type;
+                          return ChoiceChip(
+                            selected: isSelected,
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            label: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                AppTheme.buildTypeIcon(
+                                  type,
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  type.displayName,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? color
+                                        : AppTheme.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            backgroundColor: AppTheme.surface,
+                            selectedColor: color.withValues(alpha: 0.2),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? color.withValues(alpha: 0.85)
+                                  : AppTheme.borderSubtle,
+                              width: isSelected ? 1.4 : 1,
+                            ),
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              draftNotifier.setBladeType(type);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ),
                   partNameField: TextFormField(
                     controller: _bladeController,
@@ -1257,13 +1287,14 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                // 2. Sección Trinquete (Ratchet)
+                // 2. Sección Trinquete (Ratchet) - Sin selector de tipo
                 _PartStatsSectionCard(
                   title: '2. Trinquete (Ratchet)',
                   accentColor: AppTheme.defenseTypeGreen,
-                  leadingIcon: AppTheme.buildTypeIcon(
-                    BeybladeType.defense,
+                  leadingIcon: const Icon(
+                    Icons.settings_suggest_rounded,
                     size: 18,
+                    color: AppTheme.defenseTypeGreen,
                   ),
                   partNameField: TextFormField(
                     controller: _ratchetController,
@@ -1309,13 +1340,89 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                // 3. Sección Piñón (Bit)
+                // 3. Sección Piñón / Punta (Bit) con "Tipo de Punta"
                 _PartStatsSectionCard(
-                  title: '3. Piñón (Bit)',
-                  accentColor: AppTheme.staminaTypeYellow,
+                  title: '3. Piñón / Punta (Bit)',
+                  accentColor: AppTheme.colorForType(draft.bitType),
                   leadingIcon: AppTheme.buildTypeIcon(
-                    BeybladeType.stamina,
+                    draft.bitType,
                     size: 18,
+                  ),
+                  typeSelector: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'Tipo de Punta',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (!draft.hasManualBitType)
+                            const Text(
+                              'Sincronizado con Lámina',
+                              style: TextStyle(
+                                color: AppTheme.textMuted,
+                                fontSize: 10.5,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: BeybladeType.values.map((type) {
+                          final color = AppTheme.colorForType(type);
+                          final isSelected = draft.bitType == type;
+                          return ChoiceChip(
+                            selected: isSelected,
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            label: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                AppTheme.buildTypeIcon(
+                                  type,
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  type.displayName,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? color
+                                        : AppTheme.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            backgroundColor: AppTheme.surface,
+                            selectedColor: color.withValues(alpha: 0.2),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? color.withValues(alpha: 0.85)
+                                  : AppTheme.borderSubtle,
+                              width: isSelected ? 1.4 : 1,
+                            ),
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              draftNotifier.setBitTypeManually(type);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ),
                   partNameField: TextFormField(
                     controller: _bitController,
@@ -1460,6 +1567,7 @@ class _PartStatsSectionCard extends StatelessWidget {
   final String title;
   final Color accentColor;
   final Widget leadingIcon;
+  final Widget? typeSelector;
   final Widget partNameField;
   final List<Widget> sliders;
 
@@ -1467,6 +1575,7 @@ class _PartStatsSectionCard extends StatelessWidget {
     required this.title,
     required this.accentColor,
     required this.leadingIcon,
+    this.typeSelector,
     required this.partNameField,
     required this.sliders,
   });
@@ -1501,6 +1610,7 @@ class _PartStatsSectionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (typeSelector != null) typeSelector!,
           partNameField,
           const SizedBox(height: 10),
           ...sliders,

@@ -77,6 +77,7 @@ class Beyblade {
   final int? id;
   final String name;
   final BeybladeType type;
+  final BeybladeType bitType;
   final BeybladeLine line;
   final SpinDirection spinDirection;
   final String colorHex;
@@ -108,6 +109,7 @@ class Beyblade {
     this.id,
     required this.name,
     required this.type,
+    BeybladeType? bitType,
     this.line = BeybladeLine.bx,
     this.spinDirection = SpinDirection.right,
     this.colorHex = defaultColorHex,
@@ -131,7 +133,7 @@ class Beyblade {
     this.bitStamina = 0,
     this.bitDash = 0,
     this.bitBurst = 0,
-  });
+  }) : bitType = bitType ?? type;
 
   static String buildAutoName({
     required String blade,
@@ -171,6 +173,7 @@ class Beyblade {
       if (id != null) 'id': id,
       'name': name,
       'type': type.name,
+      'bitType': bitType.name,
       'line': line.code,
       'spinDirection': spinDirection.displayName,
       'color_hex': colorHex,
@@ -209,10 +212,19 @@ class Beyblade {
     final rawColorHex = map['color_hex'] as String?;
     final rawSpin =
         (map['spinDirection'] as String?) ?? (map['spin_direction'] as String?);
+    final parsedBladeType =
+        BeybladeType.fromString((map['type'] as String?) ?? 'balance');
+    final rawBitType =
+        (map['bitType'] as String?) ?? (map['bit_type'] as String?);
+    final parsedBitType = (rawBitType != null && rawBitType.trim().isNotEmpty)
+        ? BeybladeType.fromString(rawBitType)
+        : parsedBladeType;
+
     return Beyblade(
       id: map['id'] as int?,
       name: (map['name'] as String?) ?? '',
-      type: BeybladeType.fromString((map['type'] as String?) ?? 'balance'),
+      type: parsedBladeType,
+      bitType: parsedBitType,
       line: BeybladeLine.fromString(map['line'] as String?),
       spinDirection: SpinDirection.fromString(rawSpin),
       colorHex: (rawColorHex != null && rawColorHex.trim().isNotEmpty)
@@ -247,6 +259,7 @@ class Beyblade {
     int? id,
     String? name,
     BeybladeType? type,
+    BeybladeType? bitType,
     BeybladeLine? line,
     SpinDirection? spinDirection,
     String? colorHex,
@@ -276,6 +289,7 @@ class Beyblade {
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
+      bitType: bitType ?? this.bitType,
       line: line ?? this.line,
       spinDirection: spinDirection ?? this.spinDirection,
       colorHex: colorHex ?? this.colorHex,
@@ -309,6 +323,7 @@ class Beyblade {
         other.id == id &&
         other.name == name &&
         other.type == type &&
+        other.bitType == bitType &&
         other.line == line &&
         other.spinDirection == spinDirection &&
         other.colorHex == colorHex &&
@@ -339,6 +354,7 @@ class Beyblade {
         id,
         name,
         type,
+        bitType,
         line,
         spinDirection,
         colorHex,

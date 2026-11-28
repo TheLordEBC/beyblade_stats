@@ -500,7 +500,111 @@ class _CompareBeyHeaderCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppTheme.background,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.borderSubtle),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    AppTheme.buildTypeIcon(beyblade.type, size: 14),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'BLADE:',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        beyblade.blade.trim().isNotEmpty
+                            ? beyblade.blade.trim()
+                            : beyblade.name,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: <Widget>[
+                    const SizedBox(width: 20),
+                    const Text(
+                      'RATCHET:',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        beyblade.ratchet.trim().isNotEmpty
+                            ? beyblade.ratchet.trim()
+                            : '-',
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: <Widget>[
+                    AppTheme.buildTypeIcon(beyblade.bitType, size: 14),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'BIT:',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        beyblade.bit.trim().isNotEmpty
+                            ? beyblade.bit.trim()
+                            : '-',
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           Text(
             '${beyblade.wins}W - ${beyblade.losses}L - ${beyblade.draws}D',
             style: const TextStyle(

@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -42,6 +42,7 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         type TEXT NOT NULL,
+        bitType TEXT,
         line TEXT NOT NULL DEFAULT 'BX',
         spinDirection TEXT NOT NULL DEFAULT 'Derecha',
         color_hex TEXT NOT NULL DEFAULT '#1565C0',
@@ -136,6 +137,18 @@ class DatabaseHelper {
           "ALTER TABLE $tableBeyblades ADD COLUMN spinDirection TEXT DEFAULT 'Derecha'",
         );
         existingColumnNames.add('spinDirection');
+      }
+    }
+
+    if (oldVersion < 5) {
+      if (!existingColumnNames.contains('bitType')) {
+        await db.execute(
+          'ALTER TABLE $tableBeyblades ADD COLUMN bitType TEXT',
+        );
+        await db.execute(
+          'UPDATE $tableBeyblades SET bitType = type WHERE bitType IS NULL',
+        );
+        existingColumnNames.add('bitType');
       }
     }
   }

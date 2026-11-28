@@ -18,16 +18,82 @@ class BeybladeCard extends StatelessWidget {
     this.onDelete,
   });
 
-  String _buildPartsLine() {
-    final parts = <String>[
-      if (beyblade.blade.trim().isNotEmpty) beyblade.blade.trim(),
-      if (beyblade.ratchet.trim().isNotEmpty) beyblade.ratchet.trim(),
-      if (beyblade.bit.trim().isNotEmpty) beyblade.bit.trim(),
-    ];
-    if (parts.isEmpty) {
-      return 'Combo sin piezas especificadas';
+  Widget _buildPartsRow() {
+    final hasBlade = beyblade.blade.trim().isNotEmpty;
+    final hasRatchet = beyblade.ratchet.trim().isNotEmpty;
+    final hasBit = beyblade.bit.trim().isNotEmpty;
+
+    if (!hasBlade && !hasRatchet && !hasBit) {
+      return const Text(
+        'Combo sin piezas especificadas',
+        style: TextStyle(
+          color: AppTheme.textSecondary,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
     }
-    return parts.join(' • ');
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        if (hasBlade)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AppTheme.buildTypeIcon(beyblade.type, size: 13),
+              const SizedBox(width: 4),
+              Text(
+                beyblade.blade.trim(),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        if (hasBlade && (hasRatchet || hasBit))
+          const Text(
+            '•',
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+          ),
+        if (hasRatchet)
+          Text(
+            beyblade.ratchet.trim(),
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        if (hasRatchet && hasBit)
+          const Text(
+            '•',
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+          ),
+        if (hasBit)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AppTheme.buildTypeIcon(beyblade.bitType, size: 13),
+              const SizedBox(width: 4),
+              Text(
+                beyblade.bit.trim(),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
   }
 
   Widget _buildAvatar(Color accentColor) {
@@ -182,16 +248,7 @@ class BeybladeCard extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 5),
-                          Text(
-                            _buildPartsLine(),
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          _buildPartsRow(),
                         ],
                       ),
                     ),
