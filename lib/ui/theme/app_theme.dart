@@ -14,6 +14,7 @@ class AppTheme {
   static const Color neonOrange = Color(0xFFFF5E1A);
   static const Color emeraldGreen = Color(0xFF10B981);
   static const Color cyberPurple = Color(0xFFD946EF);
+  static const Color goldAccent = Color(0xFFF59E0B);
 
   static const Color textPrimary = Color(0xFFF3F6FA);
   static const Color textSecondary = Color(0xFF94A3B8);
@@ -28,6 +29,17 @@ class AppTheme {
       case BeybladeType.stamina:
         return emeraldGreen;
       case BeybladeType.balance:
+        return cyberPurple;
+    }
+  }
+
+  static Color colorForLine(BeybladeLine line) {
+    switch (line) {
+      case BeybladeLine.bx:
+        return electricBlue;
+      case BeybladeLine.ux:
+        return neonOrange;
+      case BeybladeLine.cx:
         return cyberPurple;
     }
   }

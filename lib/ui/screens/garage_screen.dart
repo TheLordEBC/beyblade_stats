@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
@@ -28,6 +31,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppTheme.surface,
       builder: (sheetContext) {
         return _BeybladeFormSheet(existing: existing);
@@ -108,7 +112,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
               size: 24,
             ),
             SizedBox(width: 10),
-            Text('Garaje Beyblade'),
+            Text('Garaje Beyblade X'),
           ],
         ),
       ),
@@ -347,7 +351,7 @@ class _EmptyGarageState extends StatelessWidget {
             Text(
               hasActiveFilters
                   ? 'Prueba otra búsqueda o limpia los filtros activos.'
-                  : 'Registra tu primer Beyblade con su combinación Blade, Ratchet y Bit.',
+                  : 'Registra tu primer Beyblade X con línea BX/UX/CX, foto y estadísticas de sus piezas.',
               style: const TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 14,
@@ -385,19 +389,163 @@ class _EmptyGarageState extends StatelessWidget {
   }
 }
 
-final _formTypeSelectionProvider =
-    NotifierProvider.autoDispose<_FormTypeNotifier, BeybladeType>(
-  _FormTypeNotifier.new,
-);
+class _BeybladeFormDraft {
+  final BeybladeType type;
+  final BeybladeLine line;
+  final String? imagePath;
+  final int bladeAttack;
+  final int bladeDefense;
+  final int bladeStamina;
+  final int ratchetAttack;
+  final int ratchetDefense;
+  final int ratchetStamina;
+  final int ratchetHeight;
+  final int bitAttack;
+  final int bitDefense;
+  final int bitStamina;
+  final int bitDash;
+  final int bitBurst;
 
-class _FormTypeNotifier extends AutoDisposeNotifier<BeybladeType> {
-  @override
-  BeybladeType build() => BeybladeType.attack;
+  const _BeybladeFormDraft({
+    this.type = BeybladeType.attack,
+    this.line = BeybladeLine.bx,
+    this.imagePath,
+    this.bladeAttack = 50,
+    this.bladeDefense = 30,
+    this.bladeStamina = 30,
+    this.ratchetAttack = 15,
+    this.ratchetDefense = 15,
+    this.ratchetStamina = 15,
+    this.ratchetHeight = 60,
+    this.bitAttack = 25,
+    this.bitDefense = 20,
+    this.bitStamina = 20,
+    this.bitDash = 40,
+    this.bitBurst = 80,
+  });
 
-  void select(BeybladeType type) {
-    state = type;
+  int get totalAttack => bladeAttack + ratchetAttack + bitAttack;
+  int get totalDefense => bladeDefense + ratchetDefense + bitDefense;
+  int get totalStamina => bladeStamina + ratchetStamina + bitStamina;
+
+  factory _BeybladeFormDraft.fromBeyblade(Beyblade bey) {
+    return _BeybladeFormDraft(
+      type: bey.type,
+      line: bey.line,
+      imagePath: bey.imagePath,
+      bladeAttack: bey.bladeAttack,
+      bladeDefense: bey.bladeDefense,
+      bladeStamina: bey.bladeStamina,
+      ratchetAttack: bey.ratchetAttack,
+      ratchetDefense: bey.ratchetDefense,
+      ratchetStamina: bey.ratchetStamina,
+      ratchetHeight: bey.ratchetHeight,
+      bitAttack: bey.bitAttack,
+      bitDefense: bey.bitDefense,
+      bitStamina: bey.bitStamina,
+      bitDash: bey.bitDash,
+      bitBurst: bey.bitBurst,
+    );
+  }
+
+  _BeybladeFormDraft copyWith({
+    BeybladeType? type,
+    BeybladeLine? line,
+    String? imagePath,
+    bool clearImagePath = false,
+    int? bladeAttack,
+    int? bladeDefense,
+    int? bladeStamina,
+    int? ratchetAttack,
+    int? ratchetDefense,
+    int? ratchetStamina,
+    int? ratchetHeight,
+    int? bitAttack,
+    int? bitDefense,
+    int? bitStamina,
+    int? bitDash,
+    int? bitBurst,
+  }) {
+    return _BeybladeFormDraft(
+      type: type ?? this.type,
+      line: line ?? this.line,
+      imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
+      bladeAttack: bladeAttack ?? this.bladeAttack,
+      bladeDefense: bladeDefense ?? this.bladeDefense,
+      bladeStamina: bladeStamina ?? this.bladeStamina,
+      ratchetAttack: ratchetAttack ?? this.ratchetAttack,
+      ratchetDefense: ratchetDefense ?? this.ratchetDefense,
+      ratchetStamina: ratchetStamina ?? this.ratchetStamina,
+      ratchetHeight: ratchetHeight ?? this.ratchetHeight,
+      bitAttack: bitAttack ?? this.bitAttack,
+      bitDefense: bitDefense ?? this.bitDefense,
+      bitStamina: bitStamina ?? this.bitStamina,
+      bitDash: bitDash ?? this.bitDash,
+      bitBurst: bitBurst ?? this.bitBurst,
+    );
   }
 }
+
+class _BeybladeFormDraftNotifier
+    extends AutoDisposeNotifier<_BeybladeFormDraft> {
+  @override
+  _BeybladeFormDraft build() => const _BeybladeFormDraft();
+
+  void loadFromBeyblade(Beyblade beyblade) {
+    state = _BeybladeFormDraft.fromBeyblade(beyblade);
+  }
+
+  void setType(BeybladeType type) {
+    state = state.copyWith(type: type);
+  }
+
+  void setLine(BeybladeLine line) {
+    state = state.copyWith(line: line);
+  }
+
+  void setImagePath(String? path) {
+    if (path == null || path.trim().isEmpty) {
+      state = state.copyWith(clearImagePath: true);
+    } else {
+      state = state.copyWith(imagePath: path);
+    }
+  }
+
+  void updateStats({
+    int? bladeAttack,
+    int? bladeDefense,
+    int? bladeStamina,
+    int? ratchetAttack,
+    int? ratchetDefense,
+    int? ratchetStamina,
+    int? ratchetHeight,
+    int? bitAttack,
+    int? bitDefense,
+    int? bitStamina,
+    int? bitDash,
+    int? bitBurst,
+  }) {
+    state = state.copyWith(
+      bladeAttack: bladeAttack,
+      bladeDefense: bladeDefense,
+      bladeStamina: bladeStamina,
+      ratchetAttack: ratchetAttack,
+      ratchetDefense: ratchetDefense,
+      ratchetStamina: ratchetStamina,
+      ratchetHeight: ratchetHeight,
+      bitAttack: bitAttack,
+      bitDefense: bitDefense,
+      bitStamina: bitStamina,
+      bitDash: bitDash,
+      bitBurst: bitBurst,
+    );
+  }
+}
+
+final _beybladeFormDraftProvider = NotifierProvider.autoDispose<
+    _BeybladeFormDraftNotifier, _BeybladeFormDraft>(
+  _BeybladeFormDraftNotifier.new,
+);
 
 class _BeybladeFormSheet extends ConsumerStatefulWidget {
   final Beyblade? existing;
@@ -410,6 +558,7 @@ class _BeybladeFormSheet extends ConsumerStatefulWidget {
 
 class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final ImagePicker _imagePicker = ImagePicker();
 
   late final TextEditingController _nameController;
   late final TextEditingController _bladeController;
@@ -430,7 +579,9 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
     if (existing != null) {
       Future<void>.microtask(() {
         if (!mounted) return;
-        ref.read(_formTypeSelectionProvider.notifier).select(existing.type);
+        ref
+            .read(_beybladeFormDraftProvider.notifier)
+            .loadFromBeyblade(existing);
       });
     }
   }
@@ -445,17 +596,48 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
     super.dispose();
   }
 
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 85,
+      );
+      if (pickedFile != null && mounted) {
+        HapticFeedback.selectionClick();
+        ref
+            .read(_beybladeFormDraftProvider.notifier)
+            .setImagePath(pickedFile.path);
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppTheme.surfaceElevated,
+            content: Text(
+              'No se pudo abrir la imagen: ${e.message ?? e.code}',
+              style: const TextStyle(color: AppTheme.textPrimary),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _save() async {
     final formState = _formKey.currentState;
     if (formState == null || !formState.validate()) return;
 
-    final selectedType = ref.read(_formTypeSelectionProvider);
+    final draft = ref.read(_beybladeFormDraftProvider);
     final existing = widget.existing;
 
     final beyblade = Beyblade(
       id: existing?.id,
       name: _nameController.text.trim(),
-      type: selectedType,
+      type: draft.type,
+      line: draft.line,
+      imagePath: draft.imagePath,
       blade: _bladeController.text.trim(),
       ratchet: _ratchetController.text.trim(),
       bit: _bitController.text.trim(),
@@ -463,6 +645,18 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
       wins: existing?.wins ?? 0,
       losses: existing?.losses ?? 0,
       draws: existing?.draws ?? 0,
+      bladeAttack: draft.bladeAttack,
+      bladeDefense: draft.bladeDefense,
+      bladeStamina: draft.bladeStamina,
+      ratchetAttack: draft.ratchetAttack,
+      ratchetDefense: draft.ratchetDefense,
+      ratchetStamina: draft.ratchetStamina,
+      ratchetHeight: draft.ratchetHeight,
+      bitAttack: draft.bitAttack,
+      bitDefense: draft.bitDefense,
+      bitStamina: draft.bitStamina,
+      bitDash: draft.bitDash,
+      bitBurst: draft.bitBurst,
     );
 
     final notifier = ref.read(beybladeListProvider.notifier);
@@ -480,174 +674,581 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedType = ref.watch(_formTypeSelectionProvider);
+    final draft = ref.watch(_beybladeFormDraftProvider);
+    final draftNotifier = ref.read(_beybladeFormDraftProvider.notifier);
     final isEditing = widget.existing != null;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset + 24),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppTheme.borderSubtle,
-                    borderRadius: BorderRadius.circular(999),
+    final hasValidImage = draft.imagePath != null &&
+        draft.imagePath!.trim().isNotEmpty &&
+        File(draft.imagePath!).existsSync();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.9,
+      minChildSize: 0.6,
+      maxChildSize: 0.96,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 20),
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              controller: scrollController,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.borderSubtle,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      isEditing ? 'Editar Beyblade X' : 'Registrar Beyblade X',
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.background,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.borderSubtle),
+                      ),
+                      child: Text(
+                        'ATQ ${draft.totalAttack} • DEF ${draft.totalDefense} • RES ${draft.totalStamina}',
+                        style: const TextStyle(
+                          color: AppTheme.electricBlue,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Selector de Imagen Local (Cámara / Galería)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.background,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppTheme.colorForType(draft.type)
+                                .withValues(alpha: 0.5),
+                            width: 1.5,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: hasValidImage
+                            ? Image.file(
+                                File(draft.imagePath!),
+                                fit: BoxFit.cover,
+                              )
+                            : Icon(
+                                AppTheme.iconForType(draft.type),
+                                color: AppTheme.colorForType(draft.type),
+                                size: 32,
+                              ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            const Text(
+                              'Fotografía del Beyblade',
+                              style: TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: <Widget>[
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    foregroundColor: AppTheme.electricBlue,
+                                    side: BorderSide(
+                                      color: AppTheme.electricBlue
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      _pickImage(ImageSource.gallery),
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Galería'),
+                                ),
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    foregroundColor: AppTheme.neonOrange,
+                                    side: BorderSide(
+                                      color: AppTheme.neonOrange
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      _pickImage(ImageSource.camera),
+                                  icon: const Icon(
+                                    Icons.camera_alt_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Cámara'),
+                                ),
+                                if (hasValidImage)
+                                  IconButton(
+                                    onPressed: () =>
+                                        draftNotifier.setImagePath(null),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: AppTheme.textMuted,
+                                    ),
+                                    tooltip: 'Quitar imagen',
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _nameController,
+                  style: const TextStyle(color: AppTheme.textPrimary),
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del Beyblade *',
+                    hintText: 'Ej. Dran Buster 1-60A',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Ingresa el nombre del Beyblade';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                // Selector Segmentado de Línea (BX / UX / CX)
+                const Text(
+                  'Línea Beyblade X (BX • UX • CX)',
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<BeybladeLine>(
+                  showSelectedIcon: false,
+                  segments: BeybladeLine.values.map((line) {
+                    return ButtonSegment<BeybladeLine>(
+                      value: line,
+                      label: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              line.code,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Text(
+                              line.fullName,
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                  selected: <BeybladeLine>{draft.line},
+                  onSelectionChanged: (selection) {
+                    if (selection.isEmpty) return;
+                    HapticFeedback.selectionClick();
+                    draftNotifier.setLine(selection.first);
+                  },
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Tipo de Combate',
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: BeybladeType.values.map((type) {
+                    final color = AppTheme.colorForType(type);
+                    final isSelected = draft.type == type;
+                    return ChoiceChip(
+                      selected: isSelected,
+                      showCheckmark: false,
+                      avatar: Icon(
+                        AppTheme.iconForType(type),
+                        size: 16,
+                        color: isSelected ? color : AppTheme.textSecondary,
+                      ),
+                      label: Text(
+                        type.labelEs,
+                        style: TextStyle(
+                          color: isSelected ? color : AppTheme.textSecondary,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                      ),
+                      backgroundColor: AppTheme.background,
+                      selectedColor: color.withValues(alpha: 0.16),
+                      side: BorderSide(
+                        color: isSelected
+                            ? color.withValues(alpha: 0.7)
+                            : AppTheme.borderSubtle,
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        draftNotifier.setType(type);
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 18),
+                // 1. Sección Lámina (Blade)
+                _PartStatsSectionCard(
+                  title: '1. Lámina (Blade)',
+                  accentColor: AppTheme.neonOrange,
+                  icon: Icons.catching_pokemon_rounded,
+                  partNameField: TextFormField(
+                    controller: _bladeController,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre de la Lámina (Blade)',
+                      hintText: 'Ej. Dran Sword / Wizard Rod',
+                    ),
+                  ),
+                  sliders: <Widget>[
+                    _StatSliderRow(
+                      label: 'Ataque',
+                      value: draft.bladeAttack,
+                      color: AppTheme.neonOrange,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bladeAttack: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Defensa',
+                      value: draft.bladeDefense,
+                      color: AppTheme.electricBlue,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bladeDefense: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Resistencia',
+                      value: draft.bladeStamina,
+                      color: AppTheme.emeraldGreen,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bladeStamina: val),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // 2. Sección Trinquete (Ratchet)
+                _PartStatsSectionCard(
+                  title: '2. Trinquete (Ratchet)',
+                  accentColor: AppTheme.electricBlue,
+                  icon: Icons.settings_suggest_rounded,
+                  partNameField: TextFormField(
+                    controller: _ratchetController,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Código del Trinquete (Ratchet)',
+                      hintText: 'Ej. 3-60 / 5-60 / 9-60',
+                    ),
+                  ),
+                  sliders: <Widget>[
+                    _StatSliderRow(
+                      label: 'Ataque',
+                      value: draft.ratchetAttack,
+                      color: AppTheme.neonOrange,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(ratchetAttack: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Defensa',
+                      value: draft.ratchetDefense,
+                      color: AppTheme.electricBlue,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(ratchetDefense: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Resistencia',
+                      value: draft.ratchetStamina,
+                      color: AppTheme.emeraldGreen,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(ratchetStamina: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Altura',
+                      value: draft.ratchetHeight,
+                      color: AppTheme.cyberPurple,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(ratchetHeight: val),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // 3. Sección Piñón (Bit)
+                _PartStatsSectionCard(
+                  title: '3. Piñón (Bit)',
+                  accentColor: AppTheme.emeraldGreen,
+                  icon: Icons.adjust_rounded,
+                  partNameField: TextFormField(
+                    controller: _bitController,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre del Piñón (Bit)',
+                      hintText: 'Ej. Flat (F) / Ball (B) / Rush (R)',
+                    ),
+                  ),
+                  sliders: <Widget>[
+                    _StatSliderRow(
+                      label: 'Ataque',
+                      value: draft.bitAttack,
+                      color: AppTheme.neonOrange,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bitAttack: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Defensa',
+                      value: draft.bitDefense,
+                      color: AppTheme.electricBlue,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bitDefense: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Resistencia',
+                      value: draft.bitStamina,
+                      color: AppTheme.emeraldGreen,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bitStamina: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Propulsión (Dash)',
+                      value: draft.bitDash,
+                      color: AppTheme.cyberPurple,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bitDash: val),
+                    ),
+                    _StatSliderRow(
+                      label: 'Explosión (Burst)',
+                      value: draft.bitBurst,
+                      color: AppTheme.goldAccent,
+                      onChanged: (val) =>
+                          draftNotifier.updateStats(bitBurst: val),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _notesController,
+                  style: const TextStyle(color: AppTheme.textPrimary),
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Notas / Estrategia',
+                    hintText: 'Ej. Lanzamiento inclinado para Xtreme Dash...',
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.electricBlue,
+                      foregroundColor: const Color(0xFF04131A),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _save,
+                    icon: Icon(
+                      isEditing ? Icons.check_rounded : Icons.save_rounded,
+                    ),
+                    label: Text(
+                      isEditing ? 'Guardar Cambios' : 'Registrar en Garaje',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PartStatsSectionCard extends StatelessWidget {
+  final String title;
+  final Color accentColor;
+  final IconData icon;
+  final Widget partNameField;
+  final List<Widget> sliders;
+
+  const _PartStatsSectionCard({
+    required this.title,
+    required this.accentColor,
+    required this.icon,
+    required this.partNameField,
+    required this.sliders,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: accentColor.withValues(alpha: 0.35),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(icon, size: 18, color: accentColor),
+              const SizedBox(width: 8),
               Text(
-                isEditing ? 'Editar Beyblade' : 'Registrar Beyblade',
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 20,
+                title,
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _nameController,
-                style: const TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del Beyblade *',
-                  hintText: 'Ej. Dran Sword 3-60F',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Ingresa el nombre del Beyblade';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Tipo de Beyblade',
-                style: TextStyle(
+            ],
+          ),
+          const SizedBox(height: 12),
+          partNameField,
+          const SizedBox(height: 10),
+          ...sliders,
+        ],
+      ),
+    );
+  }
+}
+
+class _StatSliderRow extends StatelessWidget {
+  final String label;
+  final int value;
+  final Color color;
+  final ValueChanged<int> onChanged;
+
+  const _StatSliderRow({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = value.clamp(0, 100);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Column(
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                label,
+                style: const TextStyle(
                   color: AppTheme.textSecondary,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: BeybladeType.values.map((type) {
-                  final color = AppTheme.colorForType(type);
-                  final isSelected = selectedType == type;
-                  return ChoiceChip(
-                    selected: isSelected,
-                    showCheckmark: false,
-                    avatar: Icon(
-                      AppTheme.iconForType(type),
-                      size: 16,
-                      color: isSelected ? color : AppTheme.textSecondary,
-                    ),
-                    label: Text(
-                      type.labelEs,
-                      style: TextStyle(
-                        color: isSelected ? color : AppTheme.textSecondary,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w600,
-                      ),
-                    ),
-                    backgroundColor: AppTheme.background,
-                    selectedColor: color.withValues(alpha: 0.16),
-                    side: BorderSide(
-                      color: isSelected
-                          ? color.withValues(alpha: 0.7)
-                          : AppTheme.borderSubtle,
-                    ),
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      ref.read(_formTypeSelectionProvider.notifier).select(type);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextFormField(
-                      controller: _bladeController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
-                      decoration: const InputDecoration(
-                        labelText: 'Blade',
-                        hintText: 'Dran Sword',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _ratchetController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
-                      decoration: const InputDecoration(
-                        labelText: 'Ratchet',
-                        hintText: '3-60',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _bitController,
-                      style: const TextStyle(color: AppTheme.textPrimary),
-                      decoration: const InputDecoration(
-                        labelText: 'Bit',
-                        hintText: 'Flat (F)',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _notesController,
-                style: const TextStyle(color: AppTheme.textPrimary),
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notas / Estrategia',
-                  hintText: 'Ej. Lanzamiento inclinado para Xtreme Dash...',
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-              ),
-              const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.electricBlue,
-                    foregroundColor: const Color(0xFF04131A),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: _save,
-                  icon: Icon(
-                    isEditing ? Icons.check_rounded : Icons.save_rounded,
-                  ),
-                  label: Text(
-                    isEditing ? 'Guardar Cambios' : 'Registrar en Garaje',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
+                child: Text(
+                  '$clamped',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
-        ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: color,
+              inactiveTrackColor: AppTheme.surface,
+              thumbColor: color,
+              overlayColor: color.withValues(alpha: 0.16),
+              trackHeight: 4,
+            ),
+            child: Slider(
+              value: clamped.toDouble(),
+              min: 0,
+              max: 100,
+              divisions: 100,
+              onChanged: (newVal) => onChanged(newVal.round()),
+            ),
+          ),
+        ],
       ),
     );
   }

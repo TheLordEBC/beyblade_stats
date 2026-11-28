@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,22 +10,67 @@ import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
 
+enum RankingSortCategory {
+  winRate('Mejor Win Rate', Icons.emoji_events_rounded, AppTheme.goldAccent),
+  attack('Más Ataque', Icons.bolt_rounded, AppTheme.neonOrange),
+  defense('Más Defensa', Icons.shield_rounded, AppTheme.electricBlue),
+  stamina('Más Resistencia', Icons.hourglass_top_rounded, AppTheme.emeraldGreen);
+
+  final String label;
+  final IconData icon;
+  final Color accentColor;
+
+  const RankingSortCategory(this.label, this.icon, this.accentColor);
+}
+
+class RankingCategoryNotifier extends Notifier<RankingSortCategory> {
+  @override
+  RankingSortCategory build() => RankingSortCategory.winRate;
+
+  void selectCategory(RankingSortCategory category) {
+    state = category;
+  }
+}
+
+final rankingCategoryProvider =
+    NotifierProvider<RankingCategoryNotifier, RankingSortCategory>(
+  RankingCategoryNotifier.new,
+);
+
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
 
-  List<Beyblade> _computeTop3(List<Beyblade> allBeyblades) {
+  List<Beyblade> _computeTop3(
+    List<Beyblade> allBeyblades,
+    RankingSortCategory category,
+  ) {
     final sorted = List<Beyblade>.of(allBeyblades)
       ..sort((a, b) {
-        final aHasMatches = a.totalMatches > 0 ? 1 : 0;
-        final bHasMatches = b.totalMatches > 0 ? 1 : 0;
-        if (aHasMatches != bHasMatches) {
-          return bHasMatches.compareTo(aHasMatches);
+        switch (category) {
+          case RankingSortCategory.winRate:
+            final aHasMatches = a.totalMatches > 0 ? 1 : 0;
+            final bHasMatches = b.totalMatches > 0 ? 1 : 0;
+            if (aHasMatches != bHasMatches) {
+              return bHasMatches.compareTo(aHasMatches);
+            }
+            final rateCmp = b.winRate.compareTo(a.winRate);
+            if (rateCmp != 0) return rateCmp;
+            final winsCmp = b.wins.compareTo(a.wins);
+            if (winsCmp != 0) return winsCmp;
+            return a.name.compareTo(b.name);
+          case RankingSortCategory.attack:
+            final cmp = b.totalAttack.compareTo(a.totalAttack);
+            if (cmp != 0) return cmp;
+            return b.winRate.compareTo(a.winRate);
+          case RankingSortCategory.defense:
+            final cmp = b.totalDefense.compareTo(a.totalDefense);
+            if (cmp != 0) return cmp;
+            return b.winRate.compareTo(a.winRate);
+          case RankingSortCategory.stamina:
+            final cmp = b.totalStamina.compareTo(a.totalStamina);
+            if (cmp != 0) return cmp;
+            return b.winRate.compareTo(a.winRate);
         }
-        final rateCmp = b.winRate.compareTo(a.winRate);
-        if (rateCmp != 0) return rateCmp;
-        final winsCmp = b.wins.compareTo(a.wins);
-        if (winsCmp != 0) return winsCmp;
-        return a.name.compareTo(b.name);
       });
 
     return sorted.take(3).toList();
@@ -33,6 +80,7 @@ class HistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final beybladesAsync = ref.watch(beybladeListProvider);
     final battlesAsync = ref.watch(battleHistoryProvider);
+    final selectedCategory = ref.watch(rankingCategoryProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -57,23 +105,68 @@ class HistoryScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Row(
-                      children: <Widget>[
-                        Text(
-                          'TOP 3 BEYBLADES POR WIN RATE',
-                          style: TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ],
+                    const Text(
+                      'PODIO TOP 3 BEYBLADES',
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: RankingSortCategory.values.map((category) {
+                          final isSelected = selectedCategory == category;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              selected: isSelected,
+                              showCheckmark: false,
+                              avatar: Icon(
+                                category.icon,
+                                size: 16,
+                                color: isSelected
+                                    ? category.accentColor
+                                    : AppTheme.textSecondary,
+                              ),
+                              label: Text(
+                                category.label,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? category.accentColor
+                                      : AppTheme.textSecondary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                              backgroundColor: AppTheme.surface,
+                              selectedColor: category.accentColor
+                                  .withValues(alpha: 0.16),
+                              side: BorderSide(
+                                color: isSelected
+                                    ? category.accentColor
+                                        .withValues(alpha: 0.65)
+                                    : AppTheme.borderSubtle,
+                              ),
+                              onSelected: (_) {
+                                HapticFeedback.selectionClick();
+                                ref
+                                    .read(rankingCategoryProvider.notifier)
+                                    .selectCategory(category);
+                              },
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     beybladesAsync.when(
                       data: (beyblades) {
-                        final top3 = _computeTop3(beyblades);
+                        final top3 = _computeTop3(beyblades, selectedCategory);
                         if (top3.isEmpty) {
                           return Container(
                             width: double.infinity,
@@ -93,7 +186,10 @@ class HistoryScreen extends ConsumerWidget {
                             ),
                           );
                         }
-                        return _TopPodiumSection(topBeyblades: top3);
+                        return _TopPodiumSection(
+                          topBeyblades: top3,
+                          category: selectedCategory,
+                        );
                       },
                       loading: () => const SizedBox(
                         height: 120,
@@ -215,14 +311,44 @@ class HistoryScreen extends ConsumerWidget {
 
 class _TopPodiumSection extends StatelessWidget {
   final List<Beyblade> topBeyblades;
+  final RankingSortCategory category;
 
-  const _TopPodiumSection({required this.topBeyblades});
+  const _TopPodiumSection({
+    required this.topBeyblades,
+    required this.category,
+  });
 
   static const List<Color> _medalColors = <Color>[
     Color(0xFFFFD700),
     Color(0xFFC0C8D8),
     Color(0xFFCD7F32),
   ];
+
+  String _primaryMetricText(Beyblade bey) {
+    switch (category) {
+      case RankingSortCategory.winRate:
+        return '${bey.winRate.toStringAsFixed(1)}%';
+      case RankingSortCategory.attack:
+        return '${bey.totalAttack} ATQ';
+      case RankingSortCategory.defense:
+        return '${bey.totalDefense} DEF';
+      case RankingSortCategory.stamina:
+        return '${bey.totalStamina} RES';
+    }
+  }
+
+  String _secondaryMetricText(Beyblade bey) {
+    switch (category) {
+      case RankingSortCategory.winRate:
+        return '${bey.wins}W - ${bey.losses}L - ${bey.draws}D';
+      case RankingSortCategory.attack:
+        return 'B:${bey.bladeAttack} • R:${bey.ratchetAttack} • P:${bey.bitAttack}';
+      case RankingSortCategory.defense:
+        return 'B:${bey.bladeDefense} • R:${bey.ratchetDefense} • P:${bey.bitDefense}';
+      case RankingSortCategory.stamina:
+        return 'B:${bey.bladeStamina} • R:${bey.ratchetStamina} • P:${bey.bitStamina}';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +359,9 @@ class _TopPodiumSection extends StatelessWidget {
         final rank = index + 1;
         final medalColor = _medalColors[index];
         final typeColor = AppTheme.colorForType(bey.type);
+        final hasPhoto = bey.imagePath != null &&
+            bey.imagePath!.trim().isNotEmpty &&
+            File(bey.imagePath!).existsSync();
 
         return Expanded(
           child: Padding(
@@ -285,11 +414,22 @@ class _TopPodiumSection extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Icon(
-                        AppTheme.iconForType(bey.type),
-                        size: 16,
-                        color: typeColor,
-                      ),
+                      if (hasPhoto)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.file(
+                            File(bey.imagePath!),
+                            width: 22,
+                            height: 22,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      else
+                        Icon(
+                          AppTheme.iconForType(bey.type),
+                          size: 16,
+                          color: typeColor,
+                        ),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -305,23 +445,25 @@ class _TopPodiumSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${bey.winRate.toStringAsFixed(1)}%',
+                    _primaryMetricText(bey),
                     style: TextStyle(
-                      color: bey.totalMatches > 0
-                          ? typeColor
-                          : AppTheme.textSecondary,
-                      fontSize: 19,
+                      color: category.accentColor,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${bey.wins}W - ${bey.losses}L - ${bey.draws}D',
+                    _secondaryMetricText(bey),
                     style: const TextStyle(
                       color: AppTheme.textMuted,
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w600,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),

@@ -11,9 +11,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Garaje Beyblade'), findsOneWidget);
+    expect(find.text('Garaje Beyblade X'), findsOneWidget);
     expect(find.text('Garaje'), findsOneWidget);
     expect(find.text('Estadio'), findsOneWidget);
+    expect(find.text('Comparar'), findsOneWidget);
     expect(find.text('Historial'), findsOneWidget);
   });
 }

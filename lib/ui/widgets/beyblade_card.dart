@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -28,9 +30,45 @@ class BeybladeCard extends StatelessWidget {
     return parts.join(' • ');
   }
 
+  Widget _buildAvatar(Color typeColor, IconData typeIcon) {
+    final path = beyblade.imagePath;
+    final hasValidFile =
+        path != null && path.trim().isNotEmpty && File(path).existsSync();
+
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: typeColor.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: typeColor.withValues(alpha: 0.45),
+          width: 1.2,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: hasValidFile
+          ? Image.file(
+              File(path),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Icon(
+                typeIcon,
+                color: typeColor,
+                size: 24,
+              ),
+            )
+          : Icon(
+              typeIcon,
+              color: typeColor,
+              size: 24,
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final typeColor = AppTheme.colorForType(beyblade.type);
+    final lineColor = AppTheme.colorForLine(beyblade.line);
     final typeIcon = AppTheme.iconForType(beyblade.type);
     final winRateClamped = (beyblade.winRate / 100.0).clamp(0.0, 1.0);
     final winRateText = '${beyblade.winRate.toStringAsFixed(1)}%';
@@ -69,40 +107,54 @@ class BeybladeCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: typeColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: typeColor.withValues(alpha: 0.4),
-                          width: 1,
-                        ),
-                      ),
-                      child: Icon(
-                        typeIcon,
-                        color: typeColor,
-                        size: 22,
-                      ),
-                    ),
+                    _buildAvatar(typeColor, typeIcon),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(
-                            beyblade.name,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          Row(
+                            children: <Widget>[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: lineColor.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: lineColor.withValues(alpha: 0.55),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  beyblade.line.code,
+                                  style: TextStyle(
+                                    color: lineColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  beyblade.name,
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.3,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 5),
                           Text(
                             _buildPartsLine(),
                             style: const TextStyle(
@@ -158,6 +210,61 @@ class BeybladeCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _TotalStatBadge(
+                          label: 'ATQ TOTAL',
+                          value: beyblade.totalAttack,
+                          maxReference: 300,
+                          color: AppTheme.neonOrange,
+                          icon: Icons.bolt_rounded,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 26,
+                        color: AppTheme.borderSubtle,
+                        margin: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      Expanded(
+                        child: _TotalStatBadge(
+                          label: 'DEF TOTAL',
+                          value: beyblade.totalDefense,
+                          maxReference: 300,
+                          color: AppTheme.electricBlue,
+                          icon: Icons.shield_rounded,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 26,
+                        color: AppTheme.borderSubtle,
+                        margin: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      Expanded(
+                        child: _TotalStatBadge(
+                          label: 'RES TOTAL',
+                          value: beyblade.totalStamina,
+                          maxReference: 300,
+                          color: AppTheme.emeraldGreen,
+                          icon: Icons.hourglass_top_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (beyblade.notes.trim().isNotEmpty) ...<Widget>[
                   const SizedBox(height: 10),
                   Text(
@@ -171,7 +278,7 @@ class BeybladeCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
@@ -222,7 +329,7 @@ class BeybladeCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(999),
                   child: TweenAnimationBuilder<double>(
@@ -244,6 +351,71 @@ class BeybladeCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TotalStatBadge extends StatelessWidget {
+  final String label;
+  final int value;
+  final int maxReference;
+  final Color color;
+  final IconData icon;
+
+  const _TotalStatBadge({
+    required this.label,
+    required this.value,
+    required this.maxReference,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = (value / maxReference).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(icon, size: 12, color: color),
+                const SizedBox(width: 3),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              '$value',
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 4,
+            backgroundColor: AppTheme.surface,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
     );
   }
 }

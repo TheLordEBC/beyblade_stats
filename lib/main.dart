@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'ui/screens/compare_screen.dart';
 import 'ui/screens/garage_screen.dart';
 import 'ui/screens/history_screen.dart';
 import 'ui/screens/stadium_screen.dart';
@@ -54,6 +55,7 @@ class MainNavigationShell extends ConsumerWidget {
     const screens = <Widget>[
       GarageScreen(),
       StadiumScreen(),
+      CompareScreen(),
       HistoryScreen(),
     ];
 
@@ -84,6 +86,11 @@ class MainNavigationShell extends ConsumerWidget {
               icon: Icon(Icons.bolt_outlined),
               selectedIcon: Icon(Icons.bolt_rounded),
               label: 'Estadio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.compare_arrows_rounded),
+              selectedIcon: Icon(Icons.compare_arrows_rounded),
+              label: 'Comparar',
             ),
             NavigationDestination(
               icon: Icon(Icons.history_outlined),
