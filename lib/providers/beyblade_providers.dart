@@ -143,6 +143,7 @@ class BattleHistoryNotifier extends AsyncNotifier<List<BattleRecord>> {
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       await db.deleteBattle(id);
+      await ref.read(beybladeListProvider.notifier).refresh();
       return db.getBattles();
     });
   }

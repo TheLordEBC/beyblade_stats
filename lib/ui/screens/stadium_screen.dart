@@ -384,6 +384,16 @@ class StadiumScreen extends ConsumerWidget {
       }
     }
 
+    int countFinish(int playerNum, FinishType type) {
+      var total = 0;
+      for (final action in battleState.actionHistory) {
+        if (action.playerNumber == playerNum && action.finishType == type) {
+          total++;
+        }
+      }
+      return total;
+    }
+
     final record = BattleRecord(
       beyblade1Id: id1,
       beyblade2Id: id2,
@@ -396,6 +406,18 @@ class StadiumScreen extends ConsumerWidget {
       score3: battleState.isThreePlayer ? battleState.score3 : null,
       winnerId: resolvedWinnerId,
       timestamp: DateTime.now(),
+      p1Spin: countFinish(1, FinishType.spin),
+      p1Over: countFinish(1, FinishType.over),
+      p1Burst: countFinish(1, FinishType.burst),
+      p1Xtreme: countFinish(1, FinishType.xtreme),
+      p2Spin: countFinish(2, FinishType.spin),
+      p2Over: countFinish(2, FinishType.over),
+      p2Burst: countFinish(2, FinishType.burst),
+      p2Xtreme: countFinish(2, FinishType.xtreme),
+      p3Spin: countFinish(3, FinishType.spin),
+      p3Over: countFinish(3, FinishType.over),
+      p3Burst: countFinish(3, FinishType.burst),
+      p3Xtreme: countFinish(3, FinishType.xtreme),
     );
 
     await ref.read(battleHistoryProvider.notifier).recordBattle(record);

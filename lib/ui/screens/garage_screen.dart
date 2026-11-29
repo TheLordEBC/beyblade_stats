@@ -9,6 +9,23 @@ import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/beyblade_card.dart';
+import 'beyblade_detail_screen.dart';
+
+Future<void> showBeybladeFormModal(
+  BuildContext context, {
+  Beyblade? existing,
+}) async {
+  HapticFeedback.mediumImpact();
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppTheme.surface,
+    builder: (sheetContext) {
+      return _BeybladeFormSheet(existing: existing);
+    },
+  );
+}
 
 class GarageScreen extends ConsumerStatefulWidget {
   const GarageScreen({super.key});
@@ -27,15 +44,15 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
   }
 
   Future<void> _openBeybladeForm({Beyblade? existing}) async {
-    HapticFeedback.mediumImpact();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppTheme.surface,
-      builder: (sheetContext) {
-        return _BeybladeFormSheet(existing: existing);
-      },
+    await showBeybladeFormModal(context, existing: existing);
+  }
+
+  void _openBeybladeDetail(Beyblade beyblade) {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BeybladeDetailScreen(initialBeyblade: beyblade),
+      ),
     );
   }
 
@@ -236,7 +253,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                         final bey = beyblades[index];
                         return BeybladeCard(
                           beyblade: bey,
-                          onTap: () => _openBeybladeForm(existing: bey),
+                          onTap: () => _openBeybladeDetail(bey),
                           onDelete: () => _confirmDelete(bey),
                         );
                       },

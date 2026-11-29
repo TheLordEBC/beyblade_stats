@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
@@ -100,6 +101,7 @@ class CompareScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final beybladesAsync = ref.watch(beybladeListProvider);
+    final battlesAsync = ref.watch(battleHistoryProvider);
     final selection = ref.watch(compareSelectionProvider);
 
     return Scaffold(
@@ -187,6 +189,13 @@ class CompareScreen extends ConsumerWidget {
           final bey2 =
               (found2 != null && found2.id != bey1.id) ? found2 : beyblades[1];
 
+          final allBattles = battlesAsync.valueOrNull ?? const <BattleRecord>[];
+          final directBattles = (bey1.id != null && bey2.id != null)
+              ? allBattles
+                  .where((b) => b.involvesBoth(bey1.id!, bey2.id!))
+                  .toList()
+              : const <BattleRecord>[];
+
           return SafeArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -222,7 +231,13 @@ class CompareScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
+                _HeadToHeadDirectMatchupCard(
+                  bey1: bey1,
+                  bey2: bey2,
+                  directBattles: directBattles,
+                ),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -317,7 +332,7 @@ class CompareScreen extends ConsumerWidget {
                         child: Divider(height: 1),
                       ),
                       _HeadToHeadMetricRow(
-                        label: 'Win Rate Real',
+                        label: 'Win Rate General',
                         leftValue: bey1.winRate,
                         rightValue: bey2.winRate,
                         maxScale: 100,
@@ -344,6 +359,226 @@ class CompareScreen extends ConsumerWidget {
             style: const TextStyle(color: Color(0xFFEF4444)),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HeadToHeadDirectMatchupCard extends StatelessWidget {
+  final Beyblade bey1;
+  final Beyblade bey2;
+  final List<BattleRecord> directBattles;
+
+  const _HeadToHeadDirectMatchupCard({
+    required this.bey1,
+    required this.bey2,
+    required this.directBattles,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final totalDirect = directBattles.length;
+    var bey1Wins = 0;
+    var bey2Wins = 0;
+    var draws = 0;
+
+    for (final battle in directBattles) {
+      final winner = battle.resolvedWinnerId;
+      if (winner == bey1.id) {
+        bey1Wins++;
+      } else if (winner == bey2.id) {
+        bey2Wins++;
+      } else {
+        draws++;
+      }
+    }
+
+    final bey1DirectRate =
+        totalDirect == 0 ? 0.0 : (bey1Wins / totalDirect) * 100.0;
+    final bey2DirectRate =
+        totalDirect == 0 ? 0.0 : (bey2Wins / totalDirect) * 100.0;
+
+    final bey1Color = AppTheme.accentForBeyblade(bey1);
+    final bey2Color = AppTheme.accentForBeyblade(bey2);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppTheme.electricBlue.withValues(alpha: 0.45),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              const Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.sports_mma_rounded,
+                    size: 16,
+                    color: AppTheme.electricBlue,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'ENFRENTAMIENTO DIRECTO (HEAD-TO-HEAD)',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
+              if (totalDirect > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.background,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Text(
+                    '$totalDirect duelos',
+                    style: const TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (totalDirect == 0)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.borderSubtle),
+              ),
+              child: const Text(
+                'Sin enfrentamientos directos aún',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            )
+          else ...<Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '${bey1DirectRate.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: bey1Wins >= bey2Wins
+                            ? AppTheme.emeraldGreen
+                            : AppTheme.textSecondary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      '$bey1Wins victorias',
+                      style: TextStyle(
+                        color: bey1Color,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                if (draws > 0)
+                  Text(
+                    '$draws empates',
+                    style: const TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )
+                else
+                  const Text(
+                    'WIN RATE DIRECTO',
+                    style: TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(
+                      '${bey2DirectRate.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: bey2Wins >= bey1Wins
+                            ? AppTheme.emeraldGreen
+                            : AppTheme.textSecondary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      '$bey2Wins victorias',
+                      style: TextStyle(
+                        color: bey2Color,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: 9,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      flex: bey1Wins == 0 && bey2Wins == 0 ? 1 : bey1Wins,
+                      child: Container(
+                        color: bey1Wins >= bey2Wins
+                            ? AppTheme.emeraldGreen
+                            : const Color(0xFFE11D48),
+                      ),
+                    ),
+                    Container(width: 2, color: AppTheme.background),
+                    Expanded(
+                      flex: bey1Wins == 0 && bey2Wins == 0 ? 1 : bey2Wins,
+                      child: Container(
+                        color: bey2Wins >= bey1Wins
+                            ? AppTheme.emeraldGreen
+                            : const Color(0xFFE11D48),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
