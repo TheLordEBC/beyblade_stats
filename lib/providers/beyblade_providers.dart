@@ -3,9 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/database/database_helper.dart';
 import '../models/battle_record.dart';
 import '../models/beyblade.dart';
+import '../services/backup_service.dart';
 
 final databaseHelperProvider = Provider<DatabaseHelper>((ref) {
   return DatabaseHelper.instance;
+});
+
+final backupServiceProvider = Provider<BackupService>((ref) {
+  final dbHelper = ref.watch(databaseHelperProvider);
+  return BackupService(dbHelper);
 });
 
 class BeybladeSearchQueryNotifier extends Notifier<String> {

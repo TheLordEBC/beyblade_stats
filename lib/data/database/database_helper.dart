@@ -361,4 +361,41 @@ class DatabaseHelper {
       return battleId;
     });
   }
+
+  /// Reemplaza o fusiona toda la colección de Beyblades y Batallas en una
+  /// única transacción SQLite y recalcula los récords (wins, losses, draws).
+  Future<void> restoreBackupData({
+    required List<Beyblade> beyblades,
+    required List<BattleRecord> battles,
+    bool replaceExisting = true,
+  }) async {
+    final db = await database;
+
+    await db.transaction<void>((txn) async {
+      if (replaceExisting) {
+        await txn.delete(tableBattles);
+        await txn.delete(tableBeyblades);
+      }
+
+      for (final bey in beyblades) {
+        await txn.insert(
+          tableBeyblades,
+          bey.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      for (final battle in battles) {
+        await txn.insert(
+          tableBattles,
+          battle.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      if (battles.isNotEmpty) {
+        await _recalculateAllBeybladeRecordsInTxn(txn);
+      }
+    });
+  }
 }

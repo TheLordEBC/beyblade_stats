@@ -56,6 +56,215 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
     );
   }
 
+  Future<void> _handleExportBackup() async {
+    HapticFeedback.mediumImpact();
+    try {
+      final backupService = ref.read(backupServiceProvider);
+      final result = await backupService.exportAndShareBackup();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppTheme.surfaceElevated,
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Respaldo exportado: ${result.beybladeCount} Beyblades y ${result.battleCount} batallas.',
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Error al exportar respaldo: $e',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleImportBackup() async {
+    HapticFeedback.mediumImpact();
+    try {
+      final backupService = ref.read(backupServiceProvider);
+      final payload = await backupService.pickAndValidateBackupFile();
+      if (payload == null || !mounted) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: AppTheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: AppTheme.borderSubtle),
+            ),
+            title: const Row(
+              children: <Widget>[
+                Icon(
+                  Icons.restore_rounded,
+                  color: AppTheme.electricBlue,
+                  size: 24,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Importar Respaldo JSON',
+                    style: TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'El archivo seleccionado es válido y reemplazará los datos actuales por el siguiente respaldo:',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.background,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '• ${payload.beyblades.length} Beyblades registrados',
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '• ${payload.battles.length} batallas en historial',
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '¿Deseas continuar y restaurar este respaldo?',
+                    style: TextStyle(
+                      color: AppTheme.neonOrange,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text(
+                  'Cancelar',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
+              ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.electricBlue,
+                  foregroundColor: const Color(0xFF04131A),
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                icon: const Icon(Icons.download_done_rounded, size: 18),
+                label: const Text(
+                  'Restaurar',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (confirmed != true || !mounted) return;
+
+      await backupService.applyBackup(payload, replaceExisting: true);
+      await ref.read(beybladeListProvider.notifier).refresh();
+      await ref.read(battleHistoryProvider.notifier).refresh();
+
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppTheme.surfaceElevated,
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Respaldo restaurado con éxito: ${payload.beyblades.length} Beyblades y ${payload.battles.length} batallas.',
+            style: const TextStyle(
+              color: AppTheme.emeraldGreen,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Archivo de respaldo inválido: ${e.message}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Error al importar respaldo: $e',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _confirmDelete(Beyblade beyblade) async {
     final id = beyblade.id;
     if (id == null) return;
@@ -138,9 +347,78 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            const Text('Garaje Beyblade X'),
+            const Flexible(
+              child: Text(
+                'Garaje Beyblade X',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
+        actions: <Widget>[
+          PopupMenuButton<String>(
+            tooltip: 'Respaldo de datos',
+            color: AppTheme.surfaceElevated,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: AppTheme.borderSubtle),
+            ),
+            icon: const Icon(
+              Icons.backup_outlined,
+              color: AppTheme.electricBlue,
+            ),
+            onSelected: (value) {
+              if (value == 'export') {
+                _handleExportBackup();
+              } else if (value == 'import') {
+                _handleImportBackup();
+              }
+            },
+            itemBuilder: (context) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                value: 'export',
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.ios_share_rounded,
+                      size: 19,
+                      color: AppTheme.electricBlue,
+                    ),
+                    SizedBox(width: 10),
+                    Text(
+                      'Exportar respaldo (.json)',
+                      style: TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'import',
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.file_open_outlined,
+                      size: 19,
+                      color: AppTheme.emeraldGreen,
+                    ),
+                    SizedBox(width: 10),
+                    Text(
+                      'Importar respaldo (.json)',
+                      style: TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openBeybladeForm(),
