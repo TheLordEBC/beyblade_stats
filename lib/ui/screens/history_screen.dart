@@ -81,6 +81,7 @@ class HistoryScreen extends ConsumerWidget {
     final beybladesAsync = ref.watch(beybladeListProvider);
     final battlesAsync = ref.watch(battleHistoryProvider);
     final selectedCategory = ref.watch(rankingCategoryProvider);
+    final finishLeaders = ref.watch(topFinishLeadersProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -224,6 +225,18 @@ class HistoryScreen extends ConsumerWidget {
                         style: const TextStyle(color: Color(0xFFEF4444)),
                       ),
                     ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'LÍDERES POR TIPO DE FINISH (TOP FINISHES)',
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _TopFinishesGridSection(summary: finishLeaders),
                     const SizedBox(height: 24),
                     const Text(
                       'HISTORIAL CRONOLÓGICO DE BATALLAS',
@@ -324,6 +337,215 @@ class HistoryScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TopFinishesGridSection extends StatelessWidget {
+  final TopFinishLeadersSummary summary;
+
+  const _TopFinishesGridSection({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Spin',
+                pointsBadge: '+1',
+                unitLabel: 'Spin',
+                leaderData: summary.topSpin,
+                accentColor: AppTheme.emeraldGreen,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Over',
+                pointsBadge: '+2',
+                unitLabel: 'Over',
+                leaderData: summary.topOver,
+                accentColor: AppTheme.electricBlue,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Burst',
+                pointsBadge: '+2',
+                unitLabel: 'Burst',
+                leaderData: summary.topBurst,
+                accentColor: AppTheme.goldAccent,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Xtreme',
+                pointsBadge: '+3',
+                unitLabel: 'Xtreme',
+                leaderData: summary.topXtreme,
+                accentColor: AppTheme.neonOrange,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _TopFinishLeaderCard extends StatelessWidget {
+  final String title;
+  final String pointsBadge;
+  final String unitLabel;
+  final FinishCategoryLeader leaderData;
+  final Color accentColor;
+
+  const _TopFinishLeaderCard({
+    required this.title,
+    required this.pointsBadge,
+    required this.unitLabel,
+    required this.leaderData,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final leader = leaderData.leader;
+    final hasData = leaderData.hasData && leader != null;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: hasData
+              ? accentColor.withValues(alpha: 0.55)
+              : AppTheme.borderSubtle,
+          width: hasData ? 1.2 : 1.0,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  title.toUpperCase(),
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  pointsBadge,
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!hasData)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                'Sin datos',
+                style: TextStyle(
+                  color: AppTheme.textMuted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            )
+          else ...<Widget>[
+            Row(
+              children: <Widget>[
+                AppTheme.buildTypeIcon(
+                  leader.type,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    leader.name,
+                    style: const TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Text(
+                  '${leaderData.count} $unitLabel',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                if (leaderData.hasTie)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.background,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: Text(
+                      'Empate (${leaderData.tiedCount})',
+                      style: const TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

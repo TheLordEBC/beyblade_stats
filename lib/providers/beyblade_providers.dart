@@ -153,3 +153,130 @@ final battleHistoryProvider =
     AsyncNotifierProvider<BattleHistoryNotifier, List<BattleRecord>>(
   BattleHistoryNotifier.new,
 );
+
+class FinishCategoryLeader {
+  final Beyblade? leader;
+  final int count;
+  final int tiedCount;
+
+  const FinishCategoryLeader({
+    this.leader,
+    this.count = 0,
+    this.tiedCount = 0,
+  });
+
+  bool get hasData => leader != null && count > 0;
+  bool get hasTie => tiedCount > 1;
+}
+
+class TopFinishLeadersSummary {
+  final FinishCategoryLeader topSpin;
+  final FinishCategoryLeader topOver;
+  final FinishCategoryLeader topBurst;
+  final FinishCategoryLeader topXtreme;
+
+  const TopFinishLeadersSummary({
+    this.topSpin = const FinishCategoryLeader(),
+    this.topOver = const FinishCategoryLeader(),
+    this.topBurst = const FinishCategoryLeader(),
+    this.topXtreme = const FinishCategoryLeader(),
+  });
+}
+
+final topFinishLeadersProvider = Provider<TopFinishLeadersSummary>((ref) {
+  final beyblades =
+      ref.watch(beybladeListProvider).valueOrNull ?? const <Beyblade>[];
+  final battles =
+      ref.watch(battleHistoryProvider).valueOrNull ?? const <BattleRecord>[];
+
+  if (beyblades.isEmpty || battles.isEmpty) {
+    return const TopFinishLeadersSummary();
+  }
+
+  final beyMap = <int, Beyblade>{
+    for (final b in beyblades)
+      if (b.id != null) b.id!: b,
+  };
+
+  final spinTotals = <int, int>{};
+  final overTotals = <int, int>{};
+  final burstTotals = <int, int>{};
+  final xtremeTotals = <int, int>{};
+
+  void accumulate(int? beyId, int spin, int over, int burst, int xtreme) {
+    if (beyId == null || !beyMap.containsKey(beyId)) return;
+    if (spin > 0) spinTotals[beyId] = (spinTotals[beyId] ?? 0) + spin;
+    if (over > 0) overTotals[beyId] = (overTotals[beyId] ?? 0) + over;
+    if (burst > 0) burstTotals[beyId] = (burstTotals[beyId] ?? 0) + burst;
+    if (xtreme > 0) xtremeTotals[beyId] = (xtremeTotals[beyId] ?? 0) + xtreme;
+  }
+
+  for (final battle in battles) {
+    accumulate(
+      battle.beyblade1Id,
+      battle.p1Spin,
+      battle.p1Over,
+      battle.p1Burst,
+      battle.p1Xtreme,
+    );
+    accumulate(
+      battle.beyblade2Id,
+      battle.p2Spin,
+      battle.p2Over,
+      battle.p2Burst,
+      battle.p2Xtreme,
+    );
+    if (battle.isThreePlayer && battle.beyblade3Id != null) {
+      accumulate(
+        battle.beyblade3Id,
+        battle.p3Spin,
+        battle.p3Over,
+        battle.p3Burst,
+        battle.p3Xtreme,
+      );
+    }
+  }
+
+  FinishCategoryLeader resolveLeader(Map<int, int> totals) {
+    var maxCount = 0;
+    for (final val in totals.values) {
+      if (val > maxCount) maxCount = val;
+    }
+    if (maxCount <= 0) {
+      return const FinishCategoryLeader();
+    }
+
+    final tiedBeys = <Beyblade>[];
+    for (final entry in totals.entries) {
+      if (entry.value == maxCount) {
+        final b = beyMap[entry.key];
+        if (b != null) tiedBeys.add(b);
+      }
+    }
+
+    if (tiedBeys.isEmpty) {
+      return const FinishCategoryLeader();
+    }
+
+    tiedBeys.sort((a, b) {
+      final rateCmp = b.winRate.compareTo(a.winRate);
+      if (rateCmp != 0) return rateCmp;
+      final winsCmp = b.wins.compareTo(a.wins);
+      if (winsCmp != 0) return winsCmp;
+      return a.name.compareTo(b.name);
+    });
+
+    return FinishCategoryLeader(
+      leader: tiedBeys.first,
+      count: maxCount,
+      tiedCount: tiedBeys.length,
+    );
+  }
+
+  return TopFinishLeadersSummary(
+    topSpin: resolveLeader(spinTotals),
+    topOver: resolveLeader(overTotals),
+    topBurst: resolveLeader(burstTotals),
+    topXtreme: resolveLeader(xtremeTotals),
+  );
+});
