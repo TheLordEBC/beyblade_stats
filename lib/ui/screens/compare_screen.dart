@@ -11,26 +11,38 @@ import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
 import 'stadium_screen.dart';
 
+enum CompareSyncMode {
+  stadium('Estadio', Icons.bolt_rounded),
+  free('Libre', Icons.tune_rounded);
+
+  final String label;
+  final IconData icon;
+
+  const CompareSyncMode(this.label, this.icon);
+}
+
 class CompareSelectionState {
+  final CompareSyncMode mode;
   final int? beyblade1Id;
   final int? beyblade2Id;
-  final bool hasManualSelection;
 
   const CompareSelectionState({
+    this.mode = CompareSyncMode.stadium,
     this.beyblade1Id,
     this.beyblade2Id,
-    this.hasManualSelection = false,
   });
 
+  bool get isStadiumMode => mode == CompareSyncMode.stadium;
+
   CompareSelectionState copyWith({
+    CompareSyncMode? mode,
     int? beyblade1Id,
     int? beyblade2Id,
-    bool? hasManualSelection,
   }) {
     return CompareSelectionState(
+      mode: mode ?? this.mode,
       beyblade1Id: beyblade1Id ?? this.beyblade1Id,
       beyblade2Id: beyblade2Id ?? this.beyblade2Id,
-      hasManualSelection: hasManualSelection ?? this.hasManualSelection,
     );
   }
 }
@@ -40,17 +52,33 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
   CompareSelectionState build() {
     final stadiumState = ref.read(stadiumBattleProvider);
     return CompareSelectionState(
+      mode: CompareSyncMode.stadium,
       beyblade1Id: stadiumState.beyblade1Id,
       beyblade2Id: stadiumState.beyblade2Id,
-      hasManualSelection: false,
     );
   }
 
-  void syncFromStadiumIfNotManual({
+  void setMode(
+    CompareSyncMode newMode, {
+    int? stadiumBey1Id,
+    int? stadiumBey2Id,
+  }) {
+    if (newMode == CompareSyncMode.stadium) {
+      state = CompareSelectionState(
+        mode: CompareSyncMode.stadium,
+        beyblade1Id: stadiumBey1Id ?? state.beyblade1Id,
+        beyblade2Id: stadiumBey2Id ?? state.beyblade2Id,
+      );
+    } else {
+      state = state.copyWith(mode: CompareSyncMode.free);
+    }
+  }
+
+  void syncFromStadiumIfStadiumMode({
     required int? stadiumBey1Id,
     required int? stadiumBey2Id,
   }) {
-    if (state.hasManualSelection) return;
+    if (!state.isStadiumMode) return;
     if (stadiumBey1Id == null ||
         stadiumBey2Id == null ||
         stadiumBey1Id == stadiumBey2Id) {
@@ -61,9 +89,9 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
       return;
     }
     state = CompareSelectionState(
+      mode: CompareSyncMode.stadium,
       beyblade1Id: stadiumBey1Id,
       beyblade2Id: stadiumBey2Id,
-      hasManualSelection: false,
     );
   }
 
@@ -75,9 +103,7 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
     if (beyblades.length < 2) return;
     final validIds = beyblades.map((b) => b.id).whereType<int>().toSet();
 
-    // Si el usuario aún no ha elegido manualmente en Comparar y el Estadio tiene
-    // dos Beyblades válidos seleccionados, los priorizamos por defecto.
-    if (!state.hasManualSelection &&
+    if (state.isStadiumMode &&
         stadiumBey1Id != null &&
         stadiumBey2Id != null &&
         stadiumBey1Id != stadiumBey2Id &&
@@ -86,9 +112,9 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
       if (state.beyblade1Id != stadiumBey1Id ||
           state.beyblade2Id != stadiumBey2Id) {
         state = CompareSelectionState(
+          mode: CompareSyncMode.stadium,
           beyblade1Id: stadiumBey1Id,
           beyblade2Id: stadiumBey2Id,
-          hasManualSelection: false,
         );
       }
       return;
@@ -108,43 +134,47 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
     if (firstId == null || secondId == null) return;
 
     state = CompareSelectionState(
+      mode: state.mode,
       beyblade1Id: valid1 ? state.beyblade1Id : firstId,
       beyblade2Id: (valid2 && state.beyblade2Id != firstId)
           ? state.beyblade2Id
           : secondId,
-      hasManualSelection: state.hasManualSelection,
     );
   }
 
-  void selectBeyblade1(int? id) {
+  void selectBeyblade1(int? id, {int? currentEffectiveBey2Id}) {
     if (id == null) return;
-    if (id == state.beyblade2Id) {
+    final current2 = currentEffectiveBey2Id ?? state.beyblade2Id;
+    if (id == current2) {
       state = CompareSelectionState(
+        mode: CompareSyncMode.free,
         beyblade1Id: id,
         beyblade2Id: state.beyblade1Id,
-        hasManualSelection: true,
       );
       return;
     }
-    state = state.copyWith(
+    state = CompareSelectionState(
+      mode: CompareSyncMode.free,
       beyblade1Id: id,
-      hasManualSelection: true,
+      beyblade2Id: current2,
     );
   }
 
-  void selectBeyblade2(int? id) {
+  void selectBeyblade2(int? id, {int? currentEffectiveBey1Id}) {
     if (id == null) return;
-    if (id == state.beyblade1Id) {
+    final current1 = currentEffectiveBey1Id ?? state.beyblade1Id;
+    if (id == current1) {
       state = CompareSelectionState(
+        mode: CompareSyncMode.free,
         beyblade1Id: state.beyblade2Id,
         beyblade2Id: id,
-        hasManualSelection: true,
       );
       return;
     }
-    state = state.copyWith(
+    state = CompareSelectionState(
+      mode: CompareSyncMode.free,
+      beyblade1Id: current1,
       beyblade2Id: id,
-      hasManualSelection: true,
     );
   }
 }
@@ -195,7 +225,9 @@ class CompareScreen extends ConsumerWidget {
     final stadiumState = ref.watch(stadiumBattleProvider);
 
     ref.listen<StadiumBattleState>(stadiumBattleProvider, (previous, next) {
-      ref.read(compareSelectionProvider.notifier).syncFromStadiumIfNotManual(
+      ref
+          .read(compareSelectionProvider.notifier)
+          .syncFromStadiumIfStadiumMode(
             stadiumBey1Id: next.beyblade1Id,
             stadiumBey2Id: next.beyblade2Id,
           );
@@ -277,7 +309,7 @@ class CompareScreen extends ConsumerWidget {
           final shouldSyncDefaults = found1 == null ||
               found2 == null ||
               found1.id == found2.id ||
-              (!selection.hasManualSelection &&
+              (selection.isStadiumMode &&
                   stadiumState.beyblade1Id != null &&
                   stadiumState.beyblade2Id != null &&
                   stadiumState.beyblade1Id != stadiumState.beyblade2Id &&
@@ -297,10 +329,10 @@ class CompareScreen extends ConsumerWidget {
           final stadium1 = _findById(beyblades, stadiumState.beyblade1Id);
           final stadium2 = _findById(beyblades, stadiumState.beyblade2Id);
 
-          final bey1 = (!selection.hasManualSelection && stadium1 != null)
+          final bey1 = (selection.isStadiumMode && stadium1 != null)
               ? stadium1
               : (found1 ?? beyblades[0]);
-          final candidate2 = (!selection.hasManualSelection &&
+          final candidate2 = (selection.isStadiumMode &&
                   stadium2 != null &&
                   stadium2.id != bey1.id)
               ? stadium2
@@ -323,6 +355,69 @@ class CompareScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: <Widget>[
+                // Selector de modo: "Estadio" (sincronizado en vivo) vs "Libre" (manual)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      const Flexible(
+                        child: Text(
+                          'MODO DE COMPARACIÓN',
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SegmentedButton<CompareSyncMode>(
+                        showSelectedIcon: false,
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        segments: CompareSyncMode.values.map((mode) {
+                          return ButtonSegment<CompareSyncMode>(
+                            value: mode,
+                            icon: Icon(mode.icon, size: 15),
+                            label: Text(
+                              mode.label,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        selected: <CompareSyncMode>{selection.mode},
+                        onSelectionChanged: (newSet) {
+                          if (newSet.isEmpty) return;
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(compareSelectionProvider.notifier)
+                              .setMode(
+                                newSet.first,
+                                stadiumBey1Id: stadium1?.id ?? bey1.id,
+                                stadiumBey2Id: stadium2?.id ?? bey2.id,
+                              );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: <Widget>[
                     Expanded(
@@ -334,7 +429,10 @@ class CompareScreen extends ConsumerWidget {
                           HapticFeedback.selectionClick();
                           ref
                               .read(compareSelectionProvider.notifier)
-                              .selectBeyblade1(id);
+                              .selectBeyblade1(
+                                id,
+                                currentEffectiveBey2Id: bey2.id,
+                              );
                         },
                       ),
                     ),
@@ -348,7 +446,10 @@ class CompareScreen extends ConsumerWidget {
                           HapticFeedback.selectionClick();
                           ref
                               .read(compareSelectionProvider.notifier)
-                              .selectBeyblade2(id);
+                              .selectBeyblade2(
+                                id,
+                                currentEffectiveBey1Id: bey1.id,
+                              );
                         },
                       ),
                     ),

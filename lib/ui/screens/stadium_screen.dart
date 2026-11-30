@@ -890,44 +890,7 @@ class StadiumScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 5),
-                              child: Tooltip(
-                                message: 'Intercambiar lados',
-                                child: Material(
-                                  color: AppTheme.surface,
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: () {
-                                      HapticFeedback.mediumImpact();
-                                      ref
-                                          .read(stadiumBattleProvider.notifier)
-                                          .swapSides();
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: AppTheme.electricBlue
-                                              .withValues(alpha: 0.55),
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.swap_horiz_rounded,
-                                        color: AppTheme.electricBlue,
-                                        size: 18,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _BitBeastAvatarSelectorCard(
                                 playerLabel: 'BLADER 2',
