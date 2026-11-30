@@ -14,6 +14,6 @@ void main() {
     expect(find.text('Estadio'), findsWidgets);
     expect(find.text('Garaje'), findsOneWidget);
     expect(find.text('Comparar'), findsOneWidget);
-    expect(find.text('Historial'), findsOneWidget);
+    expect(find.text('Ranking'), findsOneWidget);
   });
 }

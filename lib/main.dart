@@ -93,9 +93,9 @@ class MainNavigationShell extends ConsumerWidget {
               label: 'Comparar',
             ),
             NavigationDestination(
-              icon: Icon(Icons.history_outlined),
-              selectedIcon: Icon(Icons.history_rounded),
-              label: 'Historial',
+              icon: Icon(Icons.workspace_premium_outlined),
+              selectedIcon: Icon(Icons.workspace_premium_rounded),
+              label: 'Ranking',
             ),
           ],
         ),

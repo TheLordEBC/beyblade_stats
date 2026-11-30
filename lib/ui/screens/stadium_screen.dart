@@ -296,6 +296,51 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     );
   }
 
+  void swapSides() {
+    if (!state.canFight) return;
+
+    if (!state.isThreePlayer) {
+      final swappedActions = state.actionHistory.map((action) {
+        final newPlayer = action.playerNumber == 1
+            ? 2
+            : (action.playerNumber == 2 ? 1 : action.playerNumber);
+        return ScoreAction(
+          playerNumber: newPlayer,
+          finishType: action.finishType,
+        );
+      }).toList();
+
+      state = state.copyWith(
+        beyblade1Id: state.beyblade2Id,
+        beyblade2Id: state.beyblade1Id,
+        score1: state.score2,
+        score2: state.score1,
+        actionHistory: swappedActions,
+      );
+    } else {
+      // Rotación 1 -> 2 -> 3 -> 1
+      final rotatedActions = state.actionHistory.map((action) {
+        final newPlayer = action.playerNumber == 1
+            ? 2
+            : (action.playerNumber == 2 ? 3 : 1);
+        return ScoreAction(
+          playerNumber: newPlayer,
+          finishType: action.finishType,
+        );
+      }).toList();
+
+      state = state.copyWith(
+        beyblade1Id: state.beyblade3Id,
+        beyblade2Id: state.beyblade1Id,
+        beyblade3Id: state.beyblade2Id,
+        score1: state.score3,
+        score2: state.score1,
+        score3: state.score2,
+        actionHistory: rotatedActions,
+      );
+    }
+  }
+
   void markVictoryDialogShown() {
     state = state.copyWith(victoryDialogTriggered: true);
   }
@@ -681,6 +726,25 @@ class StadiumScreen extends ConsumerWidget {
           ],
         ),
         actions: <Widget>[
+          IconButton(
+            tooltip: battleState.isThreePlayer
+                ? 'Rotar posiciones (1 → 2 → 3)'
+                : 'Intercambiar lados',
+            visualDensity: VisualDensity.compact,
+            onPressed: !battleState.canFight
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    ref.read(stadiumBattleProvider.notifier).swapSides();
+                  },
+            icon: Icon(
+              battleState.isThreePlayer
+                  ? Icons.swap_vert_rounded
+                  : Icons.swap_horiz_rounded,
+              color: AppTheme.electricBlue,
+              size: 22,
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Row(
@@ -828,25 +892,38 @@ class StadiumScreen extends ConsumerWidget {
                             ),
                             Padding(
                               padding:
-                                  const EdgeInsets.symmetric(horizontal: 6),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
+                                  const EdgeInsets.symmetric(horizontal: 5),
+                              child: Tooltip(
+                                message: 'Intercambiar lados',
+                                child: Material(
                                   color: AppTheme.surface,
                                   borderRadius: BorderRadius.circular(10),
-                                  border:
-                                      Border.all(color: AppTheme.borderSubtle),
-                                ),
-                                child: const Text(
-                                  'VS',
-                                  style: TextStyle(
-                                    color: AppTheme.textMuted,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.8,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () {
+                                      HapticFeedback.mediumImpact();
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .swapSides();
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppTheme.electricBlue
+                                              .withValues(alpha: 0.55),
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.swap_horiz_rounded,
+                                        color: AppTheme.electricBlue,
+                                        size: 18,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

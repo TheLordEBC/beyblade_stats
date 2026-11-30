@@ -9,6 +9,8 @@ import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auto_scroll_marquee_text.dart';
+import 'beyblade_detail_screen.dart';
 
 enum RankingSortCategory {
   winRate('Mejor Win Rate', null, AppTheme.goldAccent),
@@ -37,8 +39,37 @@ final rankingCategoryProvider =
   RankingCategoryNotifier.new,
 );
 
+class _DailyBattleGroup {
+  final DateTime dayDate;
+  final String headerLabel;
+  final bool isToday;
+  final List<BattleRecord> battles;
+
+  const _DailyBattleGroup({
+    required this.dayDate,
+    required this.headerLabel,
+    required this.isToday,
+    required this.battles,
+  });
+}
+
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
+
+  static const List<String> _spanishMonthsShort = <String>[
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic',
+  ];
 
   List<Beyblade> _computeTop3(
     List<Beyblade> allBeyblades,
@@ -76,6 +107,264 @@ class HistoryScreen extends ConsumerWidget {
     return sorted.take(3).toList();
   }
 
+  String _formatSpanishDate(DateTime date, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final target = DateTime(date.year, date.month, date.day);
+
+    final monthName = _spanishMonthsShort[(date.month - 1).clamp(0, 11)];
+    final baseDate = '${date.day} $monthName ${date.year}';
+
+    if (target == today) {
+      return 'Hoy - $baseDate';
+    }
+    if (target == yesterday) {
+      return 'Ayer - $baseDate';
+    }
+    return baseDate;
+  }
+
+  List<_DailyBattleGroup> _groupBattlesByDay(List<BattleRecord> battles) {
+    if (battles.isEmpty) return const <_DailyBattleGroup>[];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final groupedMap = <DateTime, List<BattleRecord>>{};
+    for (final battle in battles) {
+      final localTs = battle.timestamp.toLocal();
+      final dayKey = DateTime(localTs.year, localTs.month, localTs.day);
+      groupedMap.putIfAbsent(dayKey, () => <BattleRecord>[]).add(battle);
+    }
+
+    final sortedKeys = groupedMap.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    return sortedKeys.map((dayKey) {
+      return _DailyBattleGroup(
+        dayDate: dayKey,
+        headerLabel: _formatSpanishDate(dayKey, now),
+        isToday: dayKey == today,
+        battles: groupedMap[dayKey]!,
+      );
+    }).toList();
+  }
+
+  Future<void> _showTop10FinishModal({
+    required BuildContext context,
+    required String categoryTitle,
+    required String pointsBadge,
+    required String unitLabel,
+    required Color accentColor,
+    required FinishCategoryLeader leaderData,
+  }) async {
+    HapticFeedback.mediumImpact();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppTheme.surface,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(
+              color: accentColor.withValues(alpha: 0.65),
+              width: 1.5,
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(dialogContext).size.height * 0.76,
+              maxWidth: 460,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          pointsBadge,
+                          style: TextStyle(
+                            color: accentColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Top 10 • $categoryTitle',
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppTheme.textSecondary,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Cerrar',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Ranking de Beyblades con más $unitLabel acumulados en batallas.',
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (leaderData.top10.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppTheme.background,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.borderSubtle),
+                      ),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.emoji_events_outlined,
+                            color: AppTheme.textMuted,
+                            size: 32,
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Sin registros en esta categoría aún',
+                            style: TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: leaderData.top10.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final entry = leaderData.top10[index];
+                          final rank = index + 1;
+                          final isTop1 = entry.count == leaderData.count;
+                          final rankColor = isTop1
+                              ? const Color(0xFFFFD700)
+                              : (rank == 2
+                                  ? const Color(0xFFC0C0C0)
+                                  : (rank == 3
+                                      ? const Color(0xFFCD7F32)
+                                      : AppTheme.textSecondary));
+
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.background,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isTop1
+                                    ? accentColor.withValues(alpha: 0.6)
+                                    : AppTheme.borderSubtle,
+                                width: isTop1 ? 1.4 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Container(
+                                  width: 30,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '#$rank',
+                                    style: TextStyle(
+                                      color: rankColor,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                AppTheme.buildTypeIcon(
+                                  entry.beyblade.type,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: AutoScrollMarqueeText(
+                                    text: entry.beyblade.name,
+                                    style: const TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: accentColor.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${entry.count} $unitLabel',
+                                    style: TextStyle(
+                                      color: accentColor,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final beybladesAsync = ref.watch(beybladeListProvider);
@@ -95,14 +384,14 @@ class HistoryScreen extends ConsumerWidget {
                 height: 26,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const Icon(
-                  Icons.emoji_events_rounded,
+                  Icons.workspace_premium_rounded,
                   color: AppTheme.electricBlue,
                   size: 24,
                 ),
               ),
             ),
             const SizedBox(width: 10),
-            const Text('Ranking e Historial'),
+            const Text('Ranking'),
           ],
         ),
       ),
@@ -116,7 +405,7 @@ class HistoryScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     const Text(
-                      'PODIO TOP 3 BEYBLADES',
+                      'PODIO OLÍMPICO • TOP 3 BEYBLADES',
                       style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 12,
@@ -207,9 +496,18 @@ class HistoryScreen extends ConsumerWidget {
                             ),
                           );
                         }
-                        return _TopPodiumSection(
+                        return _OlympicPodiumSection(
                           topBeyblades: top3,
                           category: selectedCategory,
+                          onTapBeyblade: (bey) {
+                            HapticFeedback.selectionClick();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    BeybladeDetailScreen(initialBeyblade: bey),
+                              ),
+                            );
+                          },
                         );
                       },
                       loading: () => const SizedBox(
@@ -227,7 +525,7 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 22),
                     const Text(
-                      'LÍDERES POR TIPO DE FINISH (TOP FINISHES)',
+                      'LÍDERES POR TIPO DE FINISH',
                       style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 12,
@@ -236,10 +534,22 @@ class HistoryScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _TopFinishesGridSection(summary: finishLeaders),
+                    _TopFinishesGridSection(
+                      summary: finishLeaders,
+                      onTapCategory: (title, badge, unit, color, data) {
+                        _showTop10FinishModal(
+                          context: context,
+                          categoryTitle: title,
+                          pointsBadge: badge,
+                          unitLabel: unit,
+                          accentColor: color,
+                          leaderData: data,
+                        );
+                      },
+                    ),
                     const SizedBox(height: 24),
                     const Text(
-                      'HISTORIAL CRONOLÓGICO DE BATALLAS',
+                      'HISTORIAL DE BATALLAS POR DÍA',
                       style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 12,
@@ -266,6 +576,7 @@ class HistoryScreen extends ConsumerWidget {
                           border: Border.all(color: AppTheme.borderSubtle),
                         ),
                         child: const Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Icon(
                               Icons.history_rounded,
@@ -297,23 +608,23 @@ class HistoryScreen extends ConsumerWidget {
                   );
                 }
 
+                final dailyGroups = _groupBattlesByDay(battles);
+
                 return SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                   sliver: SliverList.separated(
-                    itemCount: battles.length,
+                    itemCount: dailyGroups.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final battle = battles[index];
-                      return _BattleHistoryCard(
-                        battle: battle,
-                        onDelete: battle.id == null
-                            ? null
-                            : () async {
-                                HapticFeedback.lightImpact();
-                                await ref
-                                    .read(battleHistoryProvider.notifier)
-                                    .deleteBattle(battle.id!);
-                              },
+                      final group = dailyGroups[index];
+                      return _DailyBattleGroupTile(
+                        group: group,
+                        onDeleteBattle: (battleId) async {
+                          HapticFeedback.lightImpact();
+                          await ref
+                              .read(battleHistoryProvider.notifier)
+                              .deleteBattle(battleId);
+                        },
                       );
                     },
                   ),
@@ -342,229 +653,20 @@ class HistoryScreen extends ConsumerWidget {
   }
 }
 
-class _TopFinishesGridSection extends StatelessWidget {
-  final TopFinishLeadersSummary summary;
-
-  const _TopFinishesGridSection({required this.summary});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Spin',
-                pointsBadge: '+1',
-                unitLabel: 'Spin',
-                leaderData: summary.topSpin,
-                accentColor: AppTheme.emeraldGreen,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Over',
-                pointsBadge: '+2',
-                unitLabel: 'Over',
-                leaderData: summary.topOver,
-                accentColor: AppTheme.electricBlue,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Burst',
-                pointsBadge: '+2',
-                unitLabel: 'Burst',
-                leaderData: summary.topBurst,
-                accentColor: AppTheme.goldAccent,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Xtreme',
-                pointsBadge: '+3',
-                unitLabel: 'Xtreme',
-                leaderData: summary.topXtreme,
-                accentColor: AppTheme.neonOrange,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TopFinishLeaderCard extends StatelessWidget {
-  final String title;
-  final String pointsBadge;
-  final String unitLabel;
-  final FinishCategoryLeader leaderData;
-  final Color accentColor;
-
-  const _TopFinishLeaderCard({
-    required this.title,
-    required this.pointsBadge,
-    required this.unitLabel,
-    required this.leaderData,
-    required this.accentColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final leader = leaderData.leader;
-    final hasData = leaderData.hasData && leader != null;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: hasData
-              ? accentColor.withValues(alpha: 0.55)
-              : AppTheme.borderSubtle,
-          width: hasData ? 1.2 : 1.0,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              Flexible(
-                child: Text(
-                  title.toUpperCase(),
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  pointsBadge,
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (!hasData)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                'Sin datos',
-                style: TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            )
-          else ...<Widget>[
-            Row(
-              children: <Widget>[
-                AppTheme.buildTypeIcon(
-                  leader.type,
-                  size: 18,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    leader.name,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  '${leaderData.count} $unitLabel',
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                if (leaderData.hasTie)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.background,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: Text(
-                      'Empate (${leaderData.tiedCount})',
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TopPodiumSection extends StatelessWidget {
+class _OlympicPodiumSection extends StatelessWidget {
   final List<Beyblade> topBeyblades;
   final RankingSortCategory category;
+  final ValueChanged<Beyblade> onTapBeyblade;
 
-  const _TopPodiumSection({
+  const _OlympicPodiumSection({
     required this.topBeyblades,
     required this.category,
+    required this.onTapBeyblade,
   });
 
-  static const List<Color> _medalColors = <Color>[
-    Color(0xFFFFD700),
-    Color(0xFFC0C8D8),
-    Color(0xFFCD7F32),
-  ];
+  static const Color _goldColor = Color(0xFFFFD700);
+  static const Color _silverColor = Color(0xFFC0C0C0);
+  static const Color _bronzeColor = Color(0xFFCD7F32);
 
   String _primaryMetricText(Beyblade bey) {
     switch (category) {
@@ -582,138 +684,624 @@ class _TopPodiumSection extends StatelessWidget {
   String _secondaryMetricText(Beyblade bey) {
     switch (category) {
       case RankingSortCategory.winRate:
-        return '${bey.wins}W - ${bey.losses}L - ${bey.draws}D';
+        return '${bey.wins}W-${bey.losses}L-${bey.draws}D';
       case RankingSortCategory.attack:
-        return 'B:${bey.bladeAttack} • R:${bey.ratchetAttack} • P:${bey.bitAttack}';
+        return 'B:${bey.bladeAttack}•R:${bey.ratchetAttack}•P:${bey.bitAttack}';
       case RankingSortCategory.defense:
-        return 'B:${bey.bladeDefense} • R:${bey.ratchetDefense} • P:${bey.bitDefense}';
+        return 'B:${bey.bladeDefense}•R:${bey.ratchetDefense}•P:${bey.bitDefense}';
       case RankingSortCategory.stamina:
-        return 'B:${bey.bladeStamina} • R:${bey.ratchetStamina} • P:${bey.bitStamina}';
+        return 'B:${bey.bladeStamina}•R:${bey.ratchetStamina}•P:${bey.bitStamina}';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: List<Widget>.generate(topBeyblades.length, (index) {
-        final bey = topBeyblades[index];
-        final rank = index + 1;
-        final medalColor = _medalColors[index];
-        final typeColor = AppTheme.colorForType(bey.type);
-        final hasPhoto = bey.imagePath != null &&
-            bey.imagePath!.trim().isNotEmpty &&
-            File(bey.imagePath!).existsSync();
+    final first = topBeyblades.isNotEmpty ? topBeyblades[0] : null;
+    final second = topBeyblades.length > 1 ? topBeyblades[1] : null;
+    final third = topBeyblades.length > 2 ? topBeyblades[2] : null;
 
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: index == 0 ? 0 : 5,
-              right: index == topBeyblades.length - 1 ? 0 : 5,
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: rank == 1
-                      ? medalColor.withValues(alpha: 0.65)
-                      : AppTheme.borderSubtle,
-                  width: rank == 1 ? 1.4 : 1.0,
-                ),
-                boxShadow: rank == 1
-                    ? <BoxShadow>[
-                        BoxShadow(
-                          color: medalColor.withValues(alpha: 0.12),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : null,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        // Izquierda: 2º Lugar (Plata)
+        Expanded(
+          flex: 10,
+          child: second != null
+              ? _OlympicPodiumCard(
+                  rank: 2,
+                  beyblade: second,
+                  medalColor: _silverColor,
+                  borderThickness: 2.0,
+                  minHeight: 146,
+                  topPadding: 14,
+                  primaryMetric: _primaryMetricText(second),
+                  secondaryMetric: _secondaryMetricText(second),
+                  metricAccent: category.accentColor,
+                  onTap: () => onTapBeyblade(second),
+                )
+              : const SizedBox.shrink(),
+        ),
+        const SizedBox(width: 8),
+        // Centro: 1º Lugar (Oro - Más alta y ancha)
+        Expanded(
+          flex: 12,
+          child: first != null
+              ? _OlympicPodiumCard(
+                  rank: 1,
+                  beyblade: first,
+                  medalColor: _goldColor,
+                  borderThickness: 2.5,
+                  minHeight: 172,
+                  topPadding: 18,
+                  isChampion: true,
+                  primaryMetric: _primaryMetricText(first),
+                  secondaryMetric: _secondaryMetricText(first),
+                  metricAccent: category.accentColor,
+                  onTap: () => onTapBeyblade(first),
+                )
+              : const SizedBox.shrink(),
+        ),
+        const SizedBox(width: 8),
+        // Derecha: 3º Lugar (Bronce - Ligeramente más baja que el 2º)
+        Expanded(
+          flex: 10,
+          child: third != null
+              ? _OlympicPodiumCard(
+                  rank: 3,
+                  beyblade: third,
+                  medalColor: _bronzeColor,
+                  borderThickness: 2.0,
+                  minHeight: 132,
+                  topPadding: 11,
+                  primaryMetric: _primaryMetricText(third),
+                  secondaryMetric: _secondaryMetricText(third),
+                  metricAccent: category.accentColor,
+                  onTap: () => onTapBeyblade(third),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+class _OlympicPodiumCard extends StatelessWidget {
+  final int rank;
+  final Beyblade beyblade;
+  final Color medalColor;
+  final double borderThickness;
+  final double minHeight;
+  final double topPadding;
+  final bool isChampion;
+  final String primaryMetric;
+  final String secondaryMetric;
+  final Color metricAccent;
+  final VoidCallback onTap;
+
+  const _OlympicPodiumCard({
+    required this.rank,
+    required this.beyblade,
+    required this.medalColor,
+    required this.borderThickness,
+    required this.minHeight,
+    required this.topPadding,
+    this.isChampion = false,
+    required this.primaryMetric,
+    required this.secondaryMetric,
+    required this.metricAccent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto = beyblade.imagePath != null &&
+        beyblade.imagePath!.trim().isNotEmpty &&
+        File(beyblade.imagePath!).existsSync();
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(12, topPadding, 12, 12),
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              gradient: isChampion
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        medalColor.withValues(alpha: 0.14),
+                        AppTheme.surface,
+                      ],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: medalColor,
+                width: borderThickness,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: medalColor.withValues(alpha: isChampion ? 0.22 : 0.10),
+                  blurRadius: isChampion ? 18 : 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: medalColor.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: medalColor.withValues(alpha: 0.65),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (isChampion) ...<Widget>[
+                        Icon(
+                          Icons.emoji_events_rounded,
+                          size: 12,
+                          color: medalColor,
+                        ),
+                        const SizedBox(width: 3),
+                      ],
+                      Text(
+                        '#$rank',
+                        style: TextStyle(
+                          color: medalColor,
+                          fontSize: isChampion ? 12 : 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasPhoto)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: Image.file(
+                      File(beyblade.imagePath!),
+                      width: isChampion ? 26 : 22,
+                      height: isChampion ? 26 : 22,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                else
+                  AppTheme.buildTypeIcon(
+                    beyblade.type,
+                    size: isChampion ? 20 : 17,
+                  ),
+              ],
+            ),
+            SizedBox(height: isChampion ? 14 : 10),
+            AutoScrollMarqueeText(
+              text: beyblade.name,
+              style: TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: isChampion ? 14.5 : 13,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              primaryMetric,
+              style: TextStyle(
+                color: isChampion ? medalColor : metricAccent,
+                fontSize: isChampion ? 19 : 16.5,
+                fontWeight: FontWeight.w900,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            AutoScrollMarqueeText(
+              text: secondaryMetric,
+              style: const TextStyle(
+                color: AppTheme.textMuted,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+      ),
+      ),
+    );
+  }
+}
+
+typedef _OnTapFinishCategory = void Function(
+  String title,
+  String pointsBadge,
+  String unitLabel,
+  Color accentColor,
+  FinishCategoryLeader leaderData,
+);
+
+class _TopFinishesGridSection extends StatelessWidget {
+  final TopFinishLeadersSummary summary;
+  final _OnTapFinishCategory onTapCategory;
+
+  const _TopFinishesGridSection({
+    required this.summary,
+    required this.onTapCategory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Spin',
+                pointsBadge: '+1',
+                unitLabel: 'Spin',
+                leaderData: summary.topSpin,
+                accentColor: AppTheme.emeraldGreen,
+                onTap: () => onTapCategory(
+                  'Top Spin Finish',
+                  '+1',
+                  'Spin',
+                  AppTheme.emeraldGreen,
+                  summary.topSpin,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Over',
+                pointsBadge: '+2',
+                unitLabel: 'Over',
+                leaderData: summary.topOver,
+                accentColor: AppTheme.electricBlue,
+                onTap: () => onTapCategory(
+                  'Top Over Finish',
+                  '+2',
+                  'Over',
+                  AppTheme.electricBlue,
+                  summary.topOver,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Burst',
+                pointsBadge: '+2',
+                unitLabel: 'Burst',
+                leaderData: summary.topBurst,
+                accentColor: AppTheme.goldAccent,
+                onTap: () => onTapCategory(
+                  'Top Burst Finish',
+                  '+2',
+                  'Burst',
+                  AppTheme.goldAccent,
+                  summary.topBurst,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _TopFinishLeaderCard(
+                title: 'Top Xtreme',
+                pointsBadge: '+3',
+                unitLabel: 'Xtreme',
+                leaderData: summary.topXtreme,
+                accentColor: AppTheme.neonOrange,
+                onTap: () => onTapCategory(
+                  'Top Xtreme Finish',
+                  '+3',
+                  'Xtreme',
+                  AppTheme.neonOrange,
+                  summary.topXtreme,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _TopFinishLeaderCard extends StatelessWidget {
+  final String title;
+  final String pointsBadge;
+  final String unitLabel;
+  final FinishCategoryLeader leaderData;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _TopFinishLeaderCard({
+    required this.title,
+    required this.pointsBadge,
+    required this.unitLabel,
+    required this.leaderData,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final leader = leaderData.leader;
+    final hasData = leaderData.hasData && leader != null;
+
+    return Material(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: hasData
+                  ? accentColor.withValues(alpha: 0.55)
+                  : AppTheme.borderSubtle,
+              width: hasData ? 1.2 : 1.0,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      title.toUpperCase(),
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
+                          horizontal: 6,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: medalColor.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(999),
+                          color: accentColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          '#$rank',
+                          pointsBadge,
                           style: TextStyle(
-                            color: medalColor,
-                            fontSize: 11,
+                            color: accentColor,
+                            fontSize: 10,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
-                      if (hasPhoto)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.file(
-                            File(bey.imagePath!),
-                            width: 22,
-                            height: 22,
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      else
-                        AppTheme.buildTypeIcon(
-                          bey.type,
-                          size: 16,
-                          color: typeColor,
-                        ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: accentColor.withValues(alpha: 0.8),
+                      ),
                     ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    bey.name,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _primaryMetricText(bey),
-                    style: TextStyle(
-                      color: category.accentColor,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _secondaryMetricText(bey),
-                    style: const TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              if (!hasData)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    'Sin datos',
+                    style: TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                )
+              else ...<Widget>[
+                Row(
+                  children: <Widget>[
+                    AppTheme.buildTypeIcon(
+                      leader.type,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: AutoScrollMarqueeText(
+                        text: leaderData.concatenatedLeaderNames,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      '${leaderData.count} $unitLabel',
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    if (leaderData.hasTie)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.background,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: AppTheme.borderSubtle),
+                        ),
+                        child: Text(
+                          'Empate (${leaderData.tiedCount})',
+                          style: const TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DailyBattleGroupTile extends StatelessWidget {
+  final _DailyBattleGroup group;
+  final ValueChanged<int> onDeleteBattle;
+
+  const _DailyBattleGroupTile({
+    required this.group,
+    required this.onDeleteBattle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColor =
+        group.isToday ? AppTheme.electricBlue : AppTheme.textSecondary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: group.isToday
+              ? AppTheme.electricBlue.withValues(alpha: 0.45)
+              : AppTheme.borderSubtle,
+        ),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          dividerColor: Colors.transparent,
+        ),
+        child: ExpansionTile(
+          key: PageStorageKey<String>(
+            'day_group_${group.dayDate.toIso8601String()}',
+          ),
+          initiallyExpanded: group.isToday,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          iconColor: accentColor,
+          collapsedIconColor: AppTheme.textSecondary,
+          leading: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              group.isToday
+                  ? Icons.today_rounded
+                  : Icons.calendar_month_rounded,
+              size: 18,
+              color: accentColor,
             ),
           ),
-        );
-      }),
+          title: Text(
+            group.headerLabel,
+            style: TextStyle(
+              color: group.isToday
+                  ? AppTheme.textPrimary
+                  : AppTheme.textSecondary,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.background,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Text(
+                  '${group.battles.length} ${group.battles.length == 1 ? "batalla" : "batallas"}',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(Icons.expand_more_rounded),
+            ],
+          ),
+          children: List<Widget>.generate(group.battles.length, (idx) {
+            final battle = group.battles[idx];
+            return Padding(
+              padding: EdgeInsets.only(top: idx == 0 ? 4 : 10),
+              child: _BattleHistoryCard(
+                battle: battle,
+                onDelete: battle.id == null
+                    ? null
+                    : () => onDeleteBattle(battle.id!),
+              ),
+            );
+          }),
+        ),
+      ),
     );
   }
 }
@@ -727,33 +1315,54 @@ class _BattleHistoryCard extends StatelessWidget {
     this.onDelete,
   });
 
+  static const Color _standardWinnerColor = Color(0xFF00E676);
+  static const Color _perfectGoldColor = Color(0xFFFFD700);
+
   @override
   Widget build(BuildContext context) {
-    final formattedDate =
-        DateFormat('dd/MM/yyyy • HH:mm').format(battle.timestamp);
+    final formattedTime = DateFormat('HH:mm').format(battle.timestamp);
     final isThreePlayer = battle.isThreePlayer;
-    final isBey1Winner = battle.winnerId == battle.beyblade1Id ||
-        (!isThreePlayer &&
-            battle.winnerId == null &&
-            battle.score1 > battle.score2);
-    final isBey2Winner = battle.winnerId == battle.beyblade2Id ||
-        (!isThreePlayer &&
-            battle.winnerId == null &&
-            battle.score2 > battle.score1);
+    final resolvedWinner = battle.resolvedWinnerId;
+
+    final isBey1Winner = resolvedWinner == battle.beyblade1Id;
+    final isBey2Winner = resolvedWinner == battle.beyblade2Id;
     final isBey3Winner =
-        isThreePlayer && battle.winnerId == battle.beyblade3Id;
+        isThreePlayer && resolvedWinner == battle.beyblade3Id;
+
     final winnerName = isBey1Winner
         ? battle.beyblade1Name
         : (isBey2Winner
             ? battle.beyblade2Name
             : (isBey3Winner ? battle.beyblade3Name : null));
 
+    // Regla de Victoria Perfecta (Blanqueada): el ganador dejó a su(s) rival(es) en 0 puntos
+    final bool isPerfectVictory;
+    if (resolvedWinner == null) {
+      isPerfectVictory = false;
+    } else if (!isThreePlayer) {
+      isPerfectVictory = (isBey1Winner && battle.score2 == 0) ||
+          (isBey2Winner && battle.score1 == 0);
+    } else {
+      final s3 = battle.score3 ?? 0;
+      isPerfectVictory =
+          (isBey1Winner && battle.score2 == 0 && s3 == 0) ||
+              (isBey2Winner && battle.score1 == 0 && s3 == 0) ||
+              (isBey3Winner && battle.score1 == 0 && battle.score2 == 0);
+    }
+
+    final winnerHighlightColor =
+        isPerfectVictory ? _perfectGoldColor : _standardWinnerColor;
+
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
+        color: AppTheme.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isPerfectVictory
+              ? _perfectGoldColor.withValues(alpha: 0.45)
+              : AppTheme.borderSubtle,
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -766,15 +1375,15 @@ class _BattleHistoryCard extends StatelessWidget {
                 children: <Widget>[
                   const Icon(
                     Icons.schedule_rounded,
-                    size: 14,
+                    size: 13,
                     color: AppTheme.textMuted,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Text(
-                    formattedDate,
+                    formattedTime,
                     style: const TextStyle(
                       color: AppTheme.textMuted,
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -786,29 +1395,31 @@ class _BattleHistoryCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 3,
+                        vertical: 2.5,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.emeraldGreen.withValues(alpha: 0.16),
+                        color: winnerHighlightColor.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: AppTheme.emeraldGreen.withValues(alpha: 0.45),
+                          color: winnerHighlightColor.withValues(alpha: 0.5),
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          const Icon(
-                            Icons.emoji_events_rounded,
+                          Icon(
+                            isPerfectVictory
+                                ? Icons.workspace_premium_rounded
+                                : Icons.emoji_events_rounded,
                             size: 12,
-                            color: AppTheme.emeraldGreen,
+                            color: winnerHighlightColor,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             winnerName,
-                            style: const TextStyle(
-                              color: AppTheme.emeraldGreen,
-                              fontSize: 11,
+                            style: TextStyle(
+                              color: winnerHighlightColor,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -819,7 +1430,7 @@ class _BattleHistoryCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
-                        vertical: 3,
+                        vertical: 2.5,
                       ),
                       decoration: BoxDecoration(
                         color: AppTheme.textMuted.withValues(alpha: 0.16),
@@ -829,7 +1440,7 @@ class _BattleHistoryCard extends StatelessWidget {
                         'EMPATE',
                         style: TextStyle(
                           color: AppTheme.textSecondary,
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -843,7 +1454,7 @@ class _BattleHistoryCard extends StatelessWidget {
                         padding: EdgeInsets.all(4),
                         child: Icon(
                           Icons.delete_outline_rounded,
-                          size: 18,
+                          size: 17,
                           color: AppTheme.textMuted,
                         ),
                       ),
@@ -853,7 +1464,7 @@ class _BattleHistoryCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           if (!isThreePlayer)
             Row(
               children: <Widget>[
@@ -862,9 +1473,9 @@ class _BattleHistoryCard extends StatelessWidget {
                     battle.beyblade1Name,
                     style: TextStyle(
                       color: isBey1Winner
-                          ? AppTheme.electricBlue
+                          ? winnerHighlightColor
                           : AppTheme.textPrimary,
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight:
                           isBey1Winner ? FontWeight.w800 : FontWeight.w600,
                     ),
@@ -874,13 +1485,17 @@ class _BattleHistoryCard extends StatelessWidget {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+                    horizontal: 11,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.background,
+                    color: AppTheme.surface,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderSubtle),
+                    border: Border.all(
+                      color: isPerfectVictory
+                          ? _perfectGoldColor.withValues(alpha: 0.45)
+                          : AppTheme.borderSubtle,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -889,14 +1504,14 @@ class _BattleHistoryCard extends StatelessWidget {
                         '${battle.score1}',
                         style: TextStyle(
                           color: isBey1Winner
-                              ? AppTheme.electricBlue
+                              ? winnerHighlightColor
                               : AppTheme.textPrimary,
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
                       const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        padding: EdgeInsets.symmetric(horizontal: 7),
                         child: Text(
                           '-',
                           style: TextStyle(
@@ -909,9 +1524,9 @@ class _BattleHistoryCard extends StatelessWidget {
                         '${battle.score2}',
                         style: TextStyle(
                           color: isBey2Winner
-                              ? AppTheme.neonOrange
+                              ? winnerHighlightColor
                               : AppTheme.textPrimary,
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -923,9 +1538,9 @@ class _BattleHistoryCard extends StatelessWidget {
                     battle.beyblade2Name,
                     style: TextStyle(
                       color: isBey2Winner
-                          ? AppTheme.neonOrange
+                          ? winnerHighlightColor
                           : AppTheme.textPrimary,
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight:
                           isBey2Winner ? FontWeight.w800 : FontWeight.w600,
                     ),
@@ -938,11 +1553,15 @@ class _BattleHistoryCard extends StatelessWidget {
             )
           else
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: AppTheme.background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.borderSubtle),
+                color: AppTheme.surface,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: isPerfectVictory
+                      ? _perfectGoldColor.withValues(alpha: 0.45)
+                      : AppTheme.borderSubtle,
+                ),
               ),
               child: Row(
                 children: <Widget>[
@@ -951,35 +1570,35 @@ class _BattleHistoryCard extends StatelessWidget {
                       name: battle.beyblade1Name,
                       score: battle.score1,
                       isWinner: isBey1Winner,
-                      accentColor: AppTheme.electricBlue,
+                      accentColor: winnerHighlightColor,
                     ),
                   ),
                   Container(
                     width: 1,
-                    height: 28,
+                    height: 26,
                     color: AppTheme.borderSubtle,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
                   ),
                   Expanded(
                     child: _ThreePlayerScoreCell(
                       name: battle.beyblade2Name,
                       score: battle.score2,
                       isWinner: isBey2Winner,
-                      accentColor: AppTheme.neonOrange,
+                      accentColor: winnerHighlightColor,
                     ),
                   ),
                   Container(
                     width: 1,
-                    height: 28,
+                    height: 26,
                     color: AppTheme.borderSubtle,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
                   ),
                   Expanded(
                     child: _ThreePlayerScoreCell(
                       name: battle.beyblade3Name ?? 'BLADER 3',
                       score: battle.score3 ?? 0,
                       isWinner: isBey3Winner,
-                      accentColor: AppTheme.emeraldGreen,
+                      accentColor: winnerHighlightColor,
                     ),
                   ),
                 ],
@@ -1013,19 +1632,19 @@ class _ThreePlayerScoreCell extends StatelessWidget {
           name,
           style: TextStyle(
             color: isWinner ? accentColor : AppTheme.textSecondary,
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: isWinner ? FontWeight.w800 : FontWeight.w600,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 2),
         Text(
           '$score pts',
           style: TextStyle(
             color: isWinner ? accentColor : AppTheme.textPrimary,
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w900,
           ),
         ),

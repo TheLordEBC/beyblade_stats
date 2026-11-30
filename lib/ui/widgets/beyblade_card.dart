@@ -18,81 +18,96 @@ class BeybladeCard extends StatelessWidget {
     this.onDelete,
   });
 
-  Widget _buildPartsRow() {
+  Widget _buildPartsHeadline() {
     final hasBlade = beyblade.blade.trim().isNotEmpty;
     final hasRatchet = beyblade.ratchet.trim().isNotEmpty;
     final hasBit = beyblade.bit.trim().isNotEmpty;
 
     if (!hasBlade && !hasRatchet && !hasBit) {
-      return const Text(
-        'Combo sin piezas especificadas',
-        style: TextStyle(
-          color: AppTheme.textSecondary,
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
+      return Text(
+        beyblade.name.toUpperCase(),
+        style: const TextStyle(
+          color: AppTheme.textPrimary,
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.2,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       );
     }
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: <Widget>[
-        if (hasBlade)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              AppTheme.buildTypeIcon(beyblade.type, size: 13),
-              const SizedBox(width: 4),
+    return SizedBox(
+      width: double.infinity,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (hasBlade) ...<Widget>[
+              AppTheme.buildTypeIcon(beyblade.type, size: 17),
+              const SizedBox(width: 5),
               Text(
-                beyblade.blade.trim(),
+                beyblade.blade.trim().toUpperCase(),
                 style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
                 ),
               ),
             ],
-          ),
-        if (hasBlade && (hasRatchet || hasBit))
-          const Text(
-            '•',
-            style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-          ),
-        if (hasRatchet)
-          Text(
-            beyblade.ratchet.trim(),
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        if (hasRatchet && hasBit)
-          const Text(
-            '•',
-            style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-          ),
-        if (hasBit)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              AppTheme.buildTypeIcon(beyblade.bitType, size: 13),
-              const SizedBox(width: 4),
+            if (hasBlade && (hasRatchet || hasBit))
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 7),
+                child: Text(
+                  '•',
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            if (hasRatchet)
               Text(
-                beyblade.bit.trim(),
+                beyblade.ratchet.trim().toUpperCase(),
                 style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            if (hasRatchet && hasBit)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 7),
+                child: Text(
+                  '•',
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            if (hasBit) ...<Widget>[
+              AppTheme.buildTypeIcon(beyblade.bitType, size: 17),
+              const SizedBox(width: 5),
+              Text(
+                beyblade.bit.trim().toUpperCase(),
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
                 ),
               ),
             ],
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -183,20 +198,22 @@ class BeybladeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     _buildAvatar(beyAccent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
+                          // Fila superior limpia: solo BX/UX/CX, L/R, badge de tipo y botón de eliminar
                           Row(
                             children: <Widget>[
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
                                   color: lineColor.withValues(alpha: 0.18),
@@ -210,99 +227,75 @@ class BeybladeCard extends StatelessWidget {
                                   beyblade.line.code,
                                   style: TextStyle(
                                     color: lineColor,
-                                    fontSize: 10,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: 0.6,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 5),
-                              AppTheme.buildSpinBadge(beyblade.spinDirection),
                               const SizedBox(width: 6),
+                              AppTheme.buildSpinBadge(beyblade.spinDirection),
+                              const Spacer(),
                               Container(
-                                width: 10,
-                                height: 10,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: beyAccent,
-                                  shape: BoxShape.circle,
+                                  color: typeColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.6),
+                                    color: typeColor.withValues(alpha: 0.45),
                                     width: 1,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  beyblade.name,
-                                  style: const TextStyle(
-                                    color: AppTheme.textPrimary,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.3,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    AppTheme.buildTypeIcon(
+                                      beyblade.type,
+                                      size: 13,
+                                      color: typeColor,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      beyblade.type.displayName.toUpperCase(),
+                                      style: TextStyle(
+                                        color: typeColor,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
+                              if (onDelete != null) ...<Widget>[
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  onPressed: () {
+                                    HapticFeedback.lightImpact();
+                                    onDelete!();
+                                  },
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                    color: AppTheme.textMuted,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  tooltip: 'Eliminar Beyblade',
+                                ),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: 5),
-                          _buildPartsRow(),
+                          const SizedBox(height: 8),
+                          // Debajo de la fila superior: piezas completas en una sola línea horizontal grande y en negrita
+                          _buildPartsHeadline(),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: typeColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: typeColor.withValues(alpha: 0.45),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          AppTheme.buildTypeIcon(
-                            beyblade.type,
-                            size: 13,
-                            color: typeColor,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            beyblade.type.displayName.toUpperCase(),
-                            style: TextStyle(
-                              color: typeColor,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (onDelete != null) ...<Widget>[
-                      const SizedBox(width: 4),
-                      IconButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          onDelete!();
-                        },
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 20,
-                          color: AppTheme.textMuted,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Eliminar Beyblade',
-                      ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 12),

@@ -160,19 +160,38 @@ final battleHistoryProvider =
   BattleHistoryNotifier.new,
 );
 
+class FinishRankEntry {
+  final Beyblade beyblade;
+  final int count;
+
+  const FinishRankEntry({
+    required this.beyblade,
+    required this.count,
+  });
+}
+
 class FinishCategoryLeader {
   final Beyblade? leader;
+  final List<Beyblade> tiedLeaders;
+  final List<FinishRankEntry> top10;
   final int count;
   final int tiedCount;
 
   const FinishCategoryLeader({
     this.leader,
+    this.tiedLeaders = const <Beyblade>[],
+    this.top10 = const <FinishRankEntry>[],
     this.count = 0,
     this.tiedCount = 0,
   });
 
   bool get hasData => leader != null && count > 0;
-  bool get hasTie => tiedCount > 1;
+  bool get hasTie => tiedLeaders.length > 1;
+
+  String get concatenatedLeaderNames {
+    if (tiedLeaders.isEmpty) return leader?.name ?? 'Sin datos';
+    return tiedLeaders.map((b) => b.name).join(' • ');
+  }
 }
 
 class TopFinishLeadersSummary {
@@ -244,36 +263,41 @@ final topFinishLeadersProvider = Provider<TopFinishLeadersSummary>((ref) {
   }
 
   FinishCategoryLeader resolveLeader(Map<int, int> totals) {
-    var maxCount = 0;
-    for (final val in totals.values) {
-      if (val > maxCount) maxCount = val;
-    }
-    if (maxCount <= 0) {
-      return const FinishCategoryLeader();
-    }
-
-    final tiedBeys = <Beyblade>[];
+    final entries = <FinishRankEntry>[];
     for (final entry in totals.entries) {
-      if (entry.value == maxCount) {
+      if (entry.value > 0) {
         final b = beyMap[entry.key];
-        if (b != null) tiedBeys.add(b);
+        if (b != null) {
+          entries.add(FinishRankEntry(beyblade: b, count: entry.value));
+        }
       }
     }
 
-    if (tiedBeys.isEmpty) {
+    if (entries.isEmpty) {
       return const FinishCategoryLeader();
     }
 
-    tiedBeys.sort((a, b) {
-      final rateCmp = b.winRate.compareTo(a.winRate);
+    entries.sort((a, b) {
+      final countCmp = b.count.compareTo(a.count);
+      if (countCmp != 0) return countCmp;
+      final rateCmp = b.beyblade.winRate.compareTo(a.beyblade.winRate);
       if (rateCmp != 0) return rateCmp;
-      final winsCmp = b.wins.compareTo(a.wins);
+      final winsCmp = b.beyblade.wins.compareTo(a.beyblade.wins);
       if (winsCmp != 0) return winsCmp;
-      return a.name.compareTo(b.name);
+      return a.beyblade.name.compareTo(b.beyblade.name);
     });
+
+    final maxCount = entries.first.count;
+    final tiedBeys = entries
+        .where((e) => e.count == maxCount)
+        .map((e) => e.beyblade)
+        .toList();
+    final top10 = entries.take(10).toList();
 
     return FinishCategoryLeader(
       leader: tiedBeys.first,
+      tiedLeaders: tiedBeys,
+      top10: top10,
       count: maxCount,
       tiedCount: tiedBeys.length,
     );
