@@ -164,6 +164,15 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
+                          '• ${payload.embeddedImageCount} fotografías personalizadas',
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
                           '• ${payload.battles.length} batallas en historial',
                           style: const TextStyle(
                             color: AppTheme.textPrimary,

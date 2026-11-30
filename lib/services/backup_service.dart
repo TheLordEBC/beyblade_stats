@@ -11,29 +11,52 @@ import '../data/database/database_helper.dart';
 import '../models/battle_record.dart';
 import '../models/beyblade.dart';
 
+class BeybladeBackupEntry {
+  final Beyblade beyblade;
+  final String? imageBase64;
+  final String? imageExt;
+
+  const BeybladeBackupEntry({
+    required this.beyblade,
+    this.imageBase64,
+    this.imageExt,
+  });
+
+  bool get hasEmbeddedImage =>
+      imageBase64 != null && imageBase64!.trim().isNotEmpty;
+}
+
 class BackupPayload {
   final int version;
   final DateTime exportedAt;
-  final List<Beyblade> beyblades;
+  final List<BeybladeBackupEntry> beybladeEntries;
   final List<BattleRecord> battles;
 
   const BackupPayload({
     required this.version,
     required this.exportedAt,
-    required this.beyblades,
+    required this.beybladeEntries,
     required this.battles,
   });
+
+  List<Beyblade> get beyblades =>
+      beybladeEntries.map((e) => e.beyblade).toList();
+
+  int get embeddedImageCount =>
+      beybladeEntries.where((e) => e.hasEmbeddedImage).length;
 }
 
 class BackupExportResult {
   final String filePath;
   final int beybladeCount;
   final int battleCount;
+  final int imageCount;
 
   const BackupExportResult({
     required this.filePath,
     required this.beybladeCount,
     required this.battleCount,
+    required this.imageCount,
   });
 }
 
@@ -43,16 +66,53 @@ class BackupService {
   const BackupService(this._dbHelper);
 
   static const int currentBackupSchemaVersion = 7;
+  static const String _imagesSubfolderName = 'beyblade_images';
+
+  Map<String, Object?> _serializeBeybladeWithImage(Beyblade beyblade) {
+    final map = Map<String, Object?>.of(beyblade.toMap());
+    final imagePath = beyblade.imagePath;
+
+    if (imagePath != null && imagePath.trim().isNotEmpty) {
+      final imageFile = File(imagePath);
+      if (imageFile.existsSync()) {
+        try {
+          final bytes = imageFile.readAsBytesSync();
+          final rawExt = p.extension(imagePath).trim().toLowerCase();
+          final resolvedExt = rawExt.isNotEmpty ? rawExt : '.jpg';
+          map['imageBase64'] = base64Encode(bytes);
+          map['imageExt'] = resolvedExt;
+          return map;
+        } catch (_) {
+          // Si falla la lectura del archivo local, dejamos imageBase64 en null.
+        }
+      }
+    }
+
+    map['imageBase64'] = null;
+    map['imageExt'] = null;
+    return map;
+  }
 
   Future<BackupExportResult> exportAndShareBackup() async {
     final beyblades = await _dbHelper.getBeyblades();
     final battles = await _dbHelper.getBattles();
     final now = DateTime.now();
 
+    final serializedBeyblades = <Map<String, Object?>>[];
+    var exportedImageCount = 0;
+
+    for (final bey in beyblades) {
+      final serialized = _serializeBeybladeWithImage(bey);
+      if (serialized['imageBase64'] != null) {
+        exportedImageCount++;
+      }
+      serializedBeyblades.add(serialized);
+    }
+
     final backupMap = <String, Object?>{
       'version': currentBackupSchemaVersion,
       'exportedAt': now.toIso8601String(),
-      'beyblades': beyblades.map((b) => b.toMap()).toList(),
+      'beyblades': serializedBeyblades,
       'battles': battles.map((b) => b.toMap()).toList(),
     };
 
@@ -75,13 +135,14 @@ class BackupService {
       ],
       subject: 'Respaldo Beyblade Stats ($dateStamp)',
       text:
-          'Respaldo de Beyblade Stats: ${beyblades.length} Beyblades y ${battles.length} batallas.',
+          'Respaldo de Beyblade Stats: ${beyblades.length} Beyblades ($exportedImageCount fotos) y ${battles.length} batallas.',
     );
 
     return BackupExportResult(
       filePath: file.path,
       beybladeCount: beyblades.length,
       battleCount: battles.length,
+      imageCount: exportedImageCount,
     );
   }
 
@@ -133,10 +194,23 @@ class BackupService {
       );
     }
 
-    final parsedBeyblades = <Beyblade>[];
+    final parsedBeybladeEntries = <BeybladeBackupEntry>[];
     for (final item in rawBeyblades) {
       if (item is Map<String, Object?>) {
-        parsedBeyblades.add(Beyblade.fromMap(item));
+        final beyblade = Beyblade.fromMap(item);
+        final rawBase64 = item['imageBase64'];
+        final rawExt = item['imageExt'];
+        parsedBeybladeEntries.add(
+          BeybladeBackupEntry(
+            beyblade: beyblade,
+            imageBase64: (rawBase64 is String && rawBase64.trim().isNotEmpty)
+                ? rawBase64.trim()
+                : null,
+            imageExt: (rawExt is String && rawExt.trim().isNotEmpty)
+                ? rawExt.trim()
+                : null,
+          ),
+        );
       } else {
         throw const FormatException(
           'Uno de los registros en "beyblades" tiene un formato inválido.',
@@ -166,17 +240,70 @@ class BackupService {
     return BackupPayload(
       version: version,
       exportedAt: exportedAt,
-      beyblades: parsedBeyblades,
+      beybladeEntries: parsedBeybladeEntries,
       battles: parsedBattles,
     );
   }
 
+  String _normalizeExtension(String? rawExt) {
+    if (rawExt == null || rawExt.trim().isEmpty) return '.jpg';
+    final cleaned = rawExt.trim().toLowerCase();
+    return cleaned.startsWith('.') ? cleaned : '.$cleaned';
+  }
+
+  /// Reconstruye los archivos de imagen desde `imageBase64` en la carpeta
+  /// persistente `beyblade_images/` y actualiza `imagePath` antes de insertar
+  /// los registros en SQLite. Si un registro proviene de un `.json` antiguo
+  /// sin `imageBase64`, deja `imagePath` en `null` (salvo que el archivo local
+  /// original exista en el mismo dispositivo).
   Future<void> applyBackup(
     BackupPayload payload, {
     bool replaceExisting = true,
   }) async {
+    final docsDir = await getApplicationDocumentsDirectory();
+    final imagesDir = Directory(p.join(docsDir.path, _imagesSubfolderName));
+    if (!imagesDir.existsSync()) {
+      await imagesDir.create(recursive: true);
+    }
+
+    final timestampMs = DateTime.now().millisecondsSinceEpoch;
+    final restoredBeyblades = <Beyblade>[];
+
+    for (var i = 0; i < payload.beybladeEntries.length; i++) {
+      final entry = payload.beybladeEntries[i];
+      final bey = entry.beyblade;
+
+      if (entry.hasEmbeddedImage) {
+        try {
+          final decodedBytes = base64Decode(entry.imageBase64!);
+          final ext = _normalizeExtension(entry.imageExt);
+          final idPart = bey.id ?? i;
+          final fileName = 'bey_${idPart}_${timestampMs}_$i$ext';
+          final savedFile = File(p.join(imagesDir.path, fileName));
+          await savedFile.writeAsBytes(decodedBytes, flush: true);
+
+          restoredBeyblades.add(
+            bey.copyWith(imagePath: savedFile.path),
+          );
+          continue;
+        } catch (_) {
+          // Si el base64 estuviera corrupto, limpiamos imagePath de forma segura
+          restoredBeyblades.add(
+            bey.copyWith(clearImagePath: true),
+          );
+          continue;
+        }
+      }
+
+      // Compatibilidad con respaldos antiguos sin imageBase64:
+      // conservamos imagePath en null para no apuntar a rutas inexistentes.
+      restoredBeyblades.add(
+        bey.copyWith(clearImagePath: true),
+      );
+    }
+
     await _dbHelper.restoreBackupData(
-      beyblades: payload.beyblades,
+      beyblades: restoredBeyblades,
       battles: payload.battles,
       replaceExisting: replaceExisting,
     );
