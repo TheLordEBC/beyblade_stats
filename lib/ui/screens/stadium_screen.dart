@@ -890,7 +890,31 @@ class StadiumScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 5),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surface,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border:
+                                      Border.all(color: AppTheme.borderSubtle),
+                                ),
+                                child: const Text(
+                                  'VS',
+                                  style: TextStyle(
+                                    color: AppTheme.textMuted,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ),
+                            ),
                             Expanded(
                               child: _BitBeastAvatarSelectorCard(
                                 playerLabel: 'BLADER 2',

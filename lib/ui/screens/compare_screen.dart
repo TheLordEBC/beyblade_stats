@@ -74,6 +74,17 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
     }
   }
 
+  /// Fuerza el regreso inmediato al modo `Estadio`, sincronizando los dos
+  /// Beyblades con los que están seleccionados actualmente en el Estadio.
+  void resetToStadiumMode() {
+    final stadiumState = ref.read(stadiumBattleProvider);
+    state = CompareSelectionState(
+      mode: CompareSyncMode.stadium,
+      beyblade1Id: stadiumState.beyblade1Id ?? state.beyblade1Id,
+      beyblade2Id: stadiumState.beyblade2Id ?? state.beyblade2Id,
+    );
+  }
+
   void syncFromStadiumIfStadiumMode({
     required int? stadiumBey1Id,
     required int? stadiumBey2Id,

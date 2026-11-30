@@ -74,6 +74,11 @@ class MainNavigationShell extends ConsumerWidget {
           selectedIndex: currentIndex,
           onDestinationSelected: (index) {
             HapticFeedback.selectionClick();
+            if (index == 2) {
+              ref
+                  .read(compareSelectionProvider.notifier)
+                  .resetToStadiumMode();
+            }
             ref.read(navigationIndexProvider.notifier).setIndex(index);
           },
           destinations: const <NavigationDestination>[
