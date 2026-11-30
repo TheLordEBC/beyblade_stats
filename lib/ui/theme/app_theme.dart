@@ -107,49 +107,54 @@ class AppTheme {
 
   static const List<BeyColorOption> beybladeColorPalette = <BeyColorOption>[
     BeyColorOption(
-      label: 'Azul fuerte',
-      hex: '#1565C0',
-      color: Color(0xFF1565C0),
+      label: 'Rojo Neón',
+      hex: '#FF1744',
+      color: Color(0xFFFF1744),
     ),
     BeyColorOption(
-      label: 'Azul claro',
-      hex: '#29B6F6',
-      color: Color(0xFF29B6F6),
+      label: 'Naranja Eléctrico',
+      hex: '#FF6D00',
+      color: Color(0xFFFF6D00),
     ),
     BeyColorOption(
-      label: 'Verde claro',
-      hex: '#66BB6A',
-      color: Color(0xFF66BB6A),
+      label: 'Amarillo Sol',
+      hex: '#FFD600',
+      color: Color(0xFFFFD600),
     ),
     BeyColorOption(
-      label: 'Verde oscuro',
-      hex: '#1B5E20',
-      color: Color(0xFF1B5E20),
+      label: 'Verde Esmeralda Brillante',
+      hex: '#00E676',
+      color: Color(0xFF00E676),
     ),
     BeyColorOption(
-      label: 'Amarillo',
-      hex: '#FDD835',
-      color: Color(0xFFFDD835),
+      label: 'Cian Eléctrico',
+      hex: '#00E5FF',
+      color: Color(0xFF00E5FF),
     ),
     BeyColorOption(
-      label: 'Morado',
-      hex: '#8E24AA',
-      color: Color(0xFF8E24AA),
+      label: 'Azul Rey Brillante',
+      hex: '#2979FF',
+      color: Color(0xFF2979FF),
     ),
     BeyColorOption(
-      label: 'Rojo',
-      hex: '#E53935',
-      color: Color(0xFFE53935),
+      label: 'Púrpura Neón',
+      hex: '#D500F9',
+      color: Color(0xFFD500F9),
     ),
     BeyColorOption(
-      label: 'Gris oscuro',
-      hex: '#424242',
-      color: Color(0xFF424242),
+      label: 'Rosa Fucsia',
+      hex: '#FF4081',
+      color: Color(0xFFFF4081),
     ),
     BeyColorOption(
-      label: 'Café',
-      hex: '#6D4C41',
-      color: Color(0xFF6D4C41),
+      label: 'Blanco Hielo',
+      hex: '#F5F5F5',
+      color: Color(0xFFF5F5F5),
+    ),
+    BeyColorOption(
+      label: 'Dorado Brillante',
+      hex: '#FFC400',
+      color: Color(0xFFFFC400),
     ),
   ];
 
@@ -164,7 +169,20 @@ class AppTheme {
         if (parsed != null) return Color(parsed);
       }
     }
-    return fallback ?? const Color(0xFF1565C0);
+    return fallback ?? const Color(0xFF2979FF);
+  }
+
+  /// Devuelve color de texto/ícono oscuro o blanco automáticamente según la
+  /// luminancia del color de fondo para garantizar legibilidad en tonos claros
+  /// como Amarillo Sol (#FFD600), Blanco Hielo (#F5F5F5) o Cian (#00E5FF).
+  static Color foregroundForColor(Color backgroundColor) {
+    return backgroundColor.computeLuminance() > 0.45
+        ? const Color(0xFF0B0E14)
+        : Colors.white;
+  }
+
+  static Color foregroundForHex(String? hexString) {
+    return foregroundForColor(parseColorHex(hexString));
   }
 
   static Color accentForBeyblade(Beyblade beyblade) {

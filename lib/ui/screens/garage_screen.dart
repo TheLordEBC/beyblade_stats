@@ -1383,9 +1383,9 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                               ? Icon(
                                   Icons.check_rounded,
                                   size: 20,
-                                  color: option.hex == '#FDD835'
-                                      ? Colors.black87
-                                      : Colors.white,
+                                  color: AppTheme.foregroundForColor(
+                                    option.color,
+                                  ),
                                 )
                               : null,
                         ),
@@ -1839,9 +1839,8 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: selectedAccentColor,
-                      foregroundColor: draft.colorHex == '#FDD835'
-                          ? Colors.black87
-                          : Colors.white,
+                      foregroundColor:
+                          AppTheme.foregroundForColor(selectedAccentColor),
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),

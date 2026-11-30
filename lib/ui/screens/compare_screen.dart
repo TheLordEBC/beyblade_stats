@@ -3,39 +3,97 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
+import 'stadium_screen.dart';
 
 class CompareSelectionState {
   final int? beyblade1Id;
   final int? beyblade2Id;
+  final bool hasManualSelection;
 
   const CompareSelectionState({
     this.beyblade1Id,
     this.beyblade2Id,
+    this.hasManualSelection = false,
   });
 
   CompareSelectionState copyWith({
     int? beyblade1Id,
     int? beyblade2Id,
+    bool? hasManualSelection,
   }) {
     return CompareSelectionState(
       beyblade1Id: beyblade1Id ?? this.beyblade1Id,
       beyblade2Id: beyblade2Id ?? this.beyblade2Id,
+      hasManualSelection: hasManualSelection ?? this.hasManualSelection,
     );
   }
 }
 
 class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
   @override
-  CompareSelectionState build() => const CompareSelectionState();
+  CompareSelectionState build() {
+    final stadiumState = ref.read(stadiumBattleProvider);
+    return CompareSelectionState(
+      beyblade1Id: stadiumState.beyblade1Id,
+      beyblade2Id: stadiumState.beyblade2Id,
+      hasManualSelection: false,
+    );
+  }
 
-  void ensureDefaults(List<Beyblade> beyblades) {
+  void syncFromStadiumIfNotManual({
+    required int? stadiumBey1Id,
+    required int? stadiumBey2Id,
+  }) {
+    if (state.hasManualSelection) return;
+    if (stadiumBey1Id == null ||
+        stadiumBey2Id == null ||
+        stadiumBey1Id == stadiumBey2Id) {
+      return;
+    }
+    if (state.beyblade1Id == stadiumBey1Id &&
+        state.beyblade2Id == stadiumBey2Id) {
+      return;
+    }
+    state = CompareSelectionState(
+      beyblade1Id: stadiumBey1Id,
+      beyblade2Id: stadiumBey2Id,
+      hasManualSelection: false,
+    );
+  }
+
+  void ensureDefaults(
+    List<Beyblade> beyblades, {
+    int? stadiumBey1Id,
+    int? stadiumBey2Id,
+  }) {
     if (beyblades.length < 2) return;
     final validIds = beyblades.map((b) => b.id).whereType<int>().toSet();
+
+    // Si el usuario aún no ha elegido manualmente en Comparar y el Estadio tiene
+    // dos Beyblades válidos seleccionados, los priorizamos por defecto.
+    if (!state.hasManualSelection &&
+        stadiumBey1Id != null &&
+        stadiumBey2Id != null &&
+        stadiumBey1Id != stadiumBey2Id &&
+        validIds.contains(stadiumBey1Id) &&
+        validIds.contains(stadiumBey2Id)) {
+      if (state.beyblade1Id != stadiumBey1Id ||
+          state.beyblade2Id != stadiumBey2Id) {
+        state = CompareSelectionState(
+          beyblade1Id: stadiumBey1Id,
+          beyblade2Id: stadiumBey2Id,
+          hasManualSelection: false,
+        );
+      }
+      return;
+    }
+
     final valid1 =
         state.beyblade1Id != null && validIds.contains(state.beyblade1Id);
     final valid2 =
@@ -54,6 +112,7 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
       beyblade2Id: (valid2 && state.beyblade2Id != firstId)
           ? state.beyblade2Id
           : secondId,
+      hasManualSelection: state.hasManualSelection,
     );
   }
 
@@ -63,10 +122,14 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
       state = CompareSelectionState(
         beyblade1Id: id,
         beyblade2Id: state.beyblade1Id,
+        hasManualSelection: true,
       );
       return;
     }
-    state = state.copyWith(beyblade1Id: id);
+    state = state.copyWith(
+      beyblade1Id: id,
+      hasManualSelection: true,
+    );
   }
 
   void selectBeyblade2(int? id) {
@@ -75,10 +138,14 @@ class CompareSelectionNotifier extends Notifier<CompareSelectionState> {
       state = CompareSelectionState(
         beyblade1Id: state.beyblade2Id,
         beyblade2Id: id,
+        hasManualSelection: true,
       );
       return;
     }
-    state = state.copyWith(beyblade2Id: id);
+    state = state.copyWith(
+      beyblade2Id: id,
+      hasManualSelection: true,
+    );
   }
 }
 
@@ -98,11 +165,41 @@ class CompareScreen extends ConsumerWidget {
     return null;
   }
 
+  Future<void> _openDirectBattlesModal({
+    required BuildContext context,
+    required Beyblade bey1,
+    required Beyblade bey2,
+    required List<BattleRecord> directBattles,
+  }) async {
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.surface,
+      builder: (sheetContext) {
+        return _DirectMatchupsBottomSheet(
+          bey1: bey1,
+          bey2: bey2,
+          directBattles: directBattles,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final beybladesAsync = ref.watch(beybladeListProvider);
     final battlesAsync = ref.watch(battleHistoryProvider);
     final selection = ref.watch(compareSelectionProvider);
+    final stadiumState = ref.watch(stadiumBattleProvider);
+
+    ref.listen<StadiumBattleState>(stadiumBattleProvider, (previous, next) {
+      ref.read(compareSelectionProvider.notifier).syncFromStadiumIfNotManual(
+            stadiumBey1Id: next.beyblade1Id,
+            stadiumBey2Id: next.beyblade2Id,
+          );
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -177,17 +274,43 @@ class CompareScreen extends ConsumerWidget {
           final found1 = _findById(beyblades, selection.beyblade1Id);
           final found2 = _findById(beyblades, selection.beyblade2Id);
 
-          if (found1 == null || found2 == null || found1.id == found2.id) {
+          final shouldSyncDefaults = found1 == null ||
+              found2 == null ||
+              found1.id == found2.id ||
+              (!selection.hasManualSelection &&
+                  stadiumState.beyblade1Id != null &&
+                  stadiumState.beyblade2Id != null &&
+                  stadiumState.beyblade1Id != stadiumState.beyblade2Id &&
+                  (selection.beyblade1Id != stadiumState.beyblade1Id ||
+                      selection.beyblade2Id != stadiumState.beyblade2Id));
+
+          if (shouldSyncDefaults) {
             Future<void>.microtask(() {
-              ref
-                  .read(compareSelectionProvider.notifier)
-                  .ensureDefaults(beyblades);
+              ref.read(compareSelectionProvider.notifier).ensureDefaults(
+                    beyblades,
+                    stadiumBey1Id: stadiumState.beyblade1Id,
+                    stadiumBey2Id: stadiumState.beyblade2Id,
+                  );
             });
           }
 
-          final bey1 = found1 ?? beyblades[0];
-          final bey2 =
-              (found2 != null && found2.id != bey1.id) ? found2 : beyblades[1];
+          final stadium1 = _findById(beyblades, stadiumState.beyblade1Id);
+          final stadium2 = _findById(beyblades, stadiumState.beyblade2Id);
+
+          final bey1 = (!selection.hasManualSelection && stadium1 != null)
+              ? stadium1
+              : (found1 ?? beyblades[0]);
+          final candidate2 = (!selection.hasManualSelection &&
+                  stadium2 != null &&
+                  stadium2.id != bey1.id)
+              ? stadium2
+              : found2;
+          final bey2 = (candidate2 != null && candidate2.id != bey1.id)
+              ? candidate2
+              : beyblades.firstWhere(
+                  (b) => b.id != bey1.id,
+                  orElse: () => beyblades[1],
+                );
 
           final allBattles = battlesAsync.valueOrNull ?? const <BattleRecord>[];
           final directBattles = (bey1.id != null && bey2.id != null)
@@ -236,6 +359,12 @@ class CompareScreen extends ConsumerWidget {
                   bey1: bey1,
                   bey2: bey2,
                   directBattles: directBattles,
+                  onTap: () => _openDirectBattlesModal(
+                    context: context,
+                    bey1: bey1,
+                    bey2: bey2,
+                    directBattles: directBattles,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Container(
@@ -368,11 +497,13 @@ class _HeadToHeadDirectMatchupCard extends StatelessWidget {
   final Beyblade bey1;
   final Beyblade bey2;
   final List<BattleRecord> directBattles;
+  final VoidCallback onTap;
 
   const _HeadToHeadDirectMatchupCard({
     required this.bey1,
     required this.bey2,
     required this.directBattles,
+    required this.onTap,
   });
 
   @override
@@ -401,184 +532,623 @@ class _HeadToHeadDirectMatchupCard extends StatelessWidget {
     final bey1Color = AppTheme.accentForBeyblade(bey1);
     final bey2Color = AppTheme.accentForBeyblade(bey2);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
+    return Material(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppTheme.electricBlue.withValues(alpha: 0.45),
-          width: 1.2,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppTheme.electricBlue.withValues(alpha: 0.45),
+              width: 1.2,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Row(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Icon(
-                    Icons.sports_mma_rounded,
-                    size: 16,
-                    color: AppTheme.electricBlue,
+                  const Expanded(
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.sports_mma_rounded,
+                          size: 16,
+                          color: AppTheme.electricBlue,
+                        ),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'ENFRENTAMIENTO DIRECTO (HEAD-TO-HEAD)',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  SizedBox(width: 6),
-                  Text(
-                    'ENFRENTAMIENTO DIRECTO (HEAD-TO-HEAD)',
-                    style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.electricBlue.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppTheme.electricBlue.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          totalDirect > 0
+                              ? 'Ver combates ($totalDirect)'
+                              : 'Ver combates',
+                          style: const TextStyle(
+                            color: AppTheme.electricBlue,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 15,
+                          color: AppTheme.electricBlue,
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              if (totalDirect > 0)
+              const SizedBox(height: 12),
+              if (totalDirect == 0)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
                   decoration: BoxDecoration(
                     color: AppTheme.background,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppTheme.borderSubtle),
                   ),
-                  child: Text(
-                    '$totalDirect duelos',
-                    style: const TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+                  child: const Text(
+                    'Sin enfrentamientos directos aún',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else ...<Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${bey1DirectRate.toStringAsFixed(1)}%',
+                          style: TextStyle(
+                            color: bey1Wins >= bey2Wins
+                                ? AppTheme.emeraldGreen
+                                : AppTheme.textSecondary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          '$bey1Wins victorias',
+                          style: TextStyle(
+                            color: bey1Color,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (draws > 0)
+                      Text(
+                        '$draws empates',
+                        style: const TextStyle(
+                          color: AppTheme.textMuted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    else
+                      const Text(
+                        'TOCA PARA VER HISTORIAL',
+                        style: TextStyle(
+                          color: AppTheme.textMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        Text(
+                          '${bey2DirectRate.toStringAsFixed(1)}%',
+                          style: TextStyle(
+                            color: bey2Wins >= bey1Wins
+                                ? AppTheme.emeraldGreen
+                                : AppTheme.textSecondary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text(
+                          '$bey2Wins victorias',
+                          style: TextStyle(
+                            color: bey2Color,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: SizedBox(
+                    height: 9,
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          flex: bey1Wins == 0 && bey2Wins == 0 ? 1 : bey1Wins,
+                          child: Container(
+                            color: bey1Wins >= bey2Wins
+                                ? AppTheme.emeraldGreen
+                                : const Color(0xFFE11D48),
+                          ),
+                        ),
+                        Container(width: 2, color: AppTheme.background),
+                        Expanded(
+                          flex: bey1Wins == 0 && bey2Wins == 0 ? 1 : bey2Wins,
+                          child: Container(
+                            color: bey2Wins >= bey1Wins
+                                ? AppTheme.emeraldGreen
+                                : const Color(0xFFE11D48),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
+              ],
             ],
           ),
-          const SizedBox(height: 12),
-          if (totalDirect == 0)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppTheme.background,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderSubtle),
+        ),
+      ),
+    );
+  }
+}
+
+class _DirectMatchupsBottomSheet extends StatelessWidget {
+  final Beyblade bey1;
+  final Beyblade bey2;
+  final List<BattleRecord> directBattles;
+
+  const _DirectMatchupsBottomSheet({
+    required this.bey1,
+    required this.bey2,
+    required this.directBattles,
+  });
+
+  int _scoreForBey(BattleRecord battle, int? beyId) {
+    if (beyId == null) return 0;
+    if (battle.beyblade1Id == beyId) return battle.score1;
+    if (battle.beyblade2Id == beyId) return battle.score2;
+    if (battle.isThreePlayer && battle.beyblade3Id == beyId) {
+      return battle.score3 ?? 0;
+    }
+    return 0;
+  }
+
+  List<Widget> _buildFinishPillsFor(
+    String beyName,
+    PlayerFinishBreakdown breakdown,
+    Color accentColor,
+  ) {
+    if (breakdown.totalFinishes == 0) return const <Widget>[];
+    return <Widget>[
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '$beyName:',
+            style: TextStyle(
+              color: accentColor,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              children: <Widget>[
+                if (breakdown.spinCount > 0)
+                  _MiniFinishChip(
+                    label: '${breakdown.spinCount}x Spin',
+                    color: AppTheme.emeraldGreen,
+                  ),
+                if (breakdown.overCount > 0)
+                  _MiniFinishChip(
+                    label: '${breakdown.overCount}x Over',
+                    color: AppTheme.electricBlue,
+                  ),
+                if (breakdown.burstCount > 0)
+                  _MiniFinishChip(
+                    label: '${breakdown.burstCount}x Burst',
+                    color: AppTheme.goldAccent,
+                  ),
+                if (breakdown.xtremeCount > 0)
+                  _MiniFinishChip(
+                    label: '${breakdown.xtremeCount}x Xtreme',
+                    color: AppTheme.neonOrange,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bey1Color = AppTheme.accentForBeyblade(bey1);
+    final bey2Color = AppTheme.accentForBeyblade(bey2);
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.72,
+      minChildSize: 0.45,
+      maxChildSize: 0.92,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
               ),
-              child: const Text(
-                'Sin enfrentamientos directos aún',
+              const SizedBox(height: 14),
+              const Text(
+                'Combates Directos (Head-to-Head)',
                 style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${bey1.name} vs ${bey2.name} • ${directBattles.length} combates registrados',
+                style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
-                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            )
-          else ...<Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      '${bey1DirectRate.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        color: bey1Wins >= bey2Wins
-                            ? AppTheme.emeraldGreen
-                            : AppTheme.textSecondary,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
+              const SizedBox(height: 14),
+              Expanded(
+                child: directBattles.isEmpty
+                    ? Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppTheme.background,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.sports_mma_rounded,
+                                color: AppTheme.textMuted,
+                                size: 34,
+                              ),
+                              SizedBox(height: 10),
+                              Text(
+                                'Sin combates registrados entre estos dos Beyblades',
+                                style: TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Cuando ambos se enfrenten en el Estadio y guardes la batalla, aparecerán aquí todos los detalles.',
+                                style: TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 12.5,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollController,
+                        itemCount: directBattles.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final battle = directBattles[index];
+                          final formattedDate =
+                              DateFormat('dd/MM/yyyy • HH:mm')
+                                  .format(battle.timestamp);
+                          final winnerId = battle.resolvedWinnerId;
+                          final isBey1Winner =
+                              bey1.id != null && winnerId == bey1.id;
+                          final isBey2Winner =
+                              bey2.id != null && winnerId == bey2.id;
+
+                          final String winnerText;
+                          final Color winnerAccent;
+                          if (isBey1Winner) {
+                            winnerText = 'GANADOR: ${bey1.name}';
+                            winnerAccent = bey1Color;
+                          } else if (isBey2Winner) {
+                            winnerText = 'GANADOR: ${bey2.name}';
+                            winnerAccent = bey2Color;
+                          } else if (winnerId != null &&
+                              battle.isThreePlayer &&
+                              battle.beyblade3Id == winnerId) {
+                            winnerText =
+                                'GANADOR: ${battle.beyblade3Name ?? "BLADER 3"}';
+                            winnerAccent = AppTheme.emeraldGreen;
+                          } else {
+                            winnerText = 'EMPATE';
+                            winnerAccent = AppTheme.textSecondary;
+                          }
+
+                          final s1 = _scoreForBey(battle, bey1.id);
+                          final s2 = _scoreForBey(battle, bey2.id);
+
+                          final f1 = bey1.id != null
+                              ? battle.finishesForBeyblade(bey1.id!)
+                              : const PlayerFinishBreakdown();
+                          final f2 = bey2.id != null
+                              ? battle.finishesForBeyblade(bey2.id!)
+                              : const PlayerFinishBreakdown();
+
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppTheme.background,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: winnerAccent.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: <Widget>[
+                                    Row(
+                                      children: <Widget>[
+                                        const Icon(
+                                          Icons.schedule_rounded,
+                                          size: 13,
+                                          color: AppTheme.textMuted,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          formattedDate,
+                                          style: const TextStyle(
+                                            color: AppTheme.textMuted,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: winnerAccent.withValues(
+                                            alpha: 0.16,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: winnerAccent.withValues(
+                                              alpha: 0.55,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: <Widget>[
+                                            if (winnerId != null) ...<Widget>[
+                                              Icon(
+                                                Icons.emoji_events_rounded,
+                                                size: 12,
+                                                color: winnerAccent,
+                                              ),
+                                              const SizedBox(width: 4),
+                                            ],
+                                            Flexible(
+                                              child: Text(
+                                                winnerText,
+                                                style: TextStyle(
+                                                  color: winnerAccent,
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        bey1.name,
+                                        style: TextStyle(
+                                          color: isBey1Winner
+                                              ? bey1Color
+                                              : AppTheme.textPrimary,
+                                          fontSize: 14,
+                                          fontWeight: isBey1Winner
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.surface,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppTheme.borderSubtle,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        '$s1  -  $s2',
+                                        style: const TextStyle(
+                                          color: AppTheme.textPrimary,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        bey2.name,
+                                        style: TextStyle(
+                                          color: isBey2Winner
+                                              ? bey2Color
+                                              : AppTheme.textPrimary,
+                                          fontSize: 14,
+                                          fontWeight: isBey2Winner
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.right,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (f1.totalFinishes > 0 ||
+                                    f2.totalFinishes > 0) ...<Widget>[
+                                  const SizedBox(height: 10),
+                                  const Divider(height: 1),
+                                  const SizedBox(height: 8),
+                                  ..._buildFinishPillsFor(
+                                    bey1.name,
+                                    f1,
+                                    bey1Color,
+                                  ),
+                                  if (f1.totalFinishes > 0 &&
+                                      f2.totalFinishes > 0)
+                                    const SizedBox(height: 5),
+                                  ..._buildFinishPillsFor(
+                                    bey2.name,
+                                    f2,
+                                    bey2Color,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                    Text(
-                      '$bey1Wins victorias',
-                      style: TextStyle(
-                        color: bey1Color,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                if (draws > 0)
-                  Text(
-                    '$draws empates',
-                    style: const TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                else
-                  const Text(
-                    'WIN RATE DIRECTO',
-                    style: TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: <Widget>[
-                    Text(
-                      '${bey2DirectRate.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        color: bey2Wins >= bey1Wins
-                            ? AppTheme.emeraldGreen
-                            : AppTheme.textSecondary,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      '$bey2Wins victorias',
-                      style: TextStyle(
-                        color: bey2Color,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: SizedBox(
-                height: 9,
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      flex: bey1Wins == 0 && bey2Wins == 0 ? 1 : bey1Wins,
-                      child: Container(
-                        color: bey1Wins >= bey2Wins
-                            ? AppTheme.emeraldGreen
-                            : const Color(0xFFE11D48),
-                      ),
-                    ),
-                    Container(width: 2, color: AppTheme.background),
-                    Expanded(
-                      flex: bey1Wins == 0 && bey2Wins == 0 ? 1 : bey2Wins,
-                      child: Container(
-                        color: bey2Wins >= bey1Wins
-                            ? AppTheme.emeraldGreen
-                            : const Color(0xFFE11D48),
-                      ),
-                    ),
-                  ],
-                ),
               ),
-            ),
-          ],
-        ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MiniFinishChip extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _MiniFinishChip({
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     );
   }

@@ -72,7 +72,7 @@ enum SpinDirection {
 }
 
 class Beyblade {
-  static const String defaultColorHex = '#1565C0';
+  static const String defaultColorHex = '#2979FF';
 
   final int? id;
   final String name;

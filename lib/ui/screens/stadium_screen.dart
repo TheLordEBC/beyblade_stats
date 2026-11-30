@@ -577,9 +577,7 @@ class StadiumScreen extends ConsumerWidget {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: winnerColor,
-                foregroundColor: winnerBey.colorHex == '#FDD835'
-                    ? Colors.black87
-                    : Colors.white,
+                foregroundColor: AppTheme.foregroundForColor(winnerColor),
               ),
               onPressed: () async {
                 HapticFeedback.mediumImpact();
@@ -1588,8 +1586,9 @@ class _ThreePlayerHorizontalPanel extends StatelessWidget {
                     child: _FinishActionButton(
                       label: FinishType.spin.buttonLabel,
                       accentColor: AppTheme.emeraldGreen,
-                      verticalPadding: isVeryCompact ? 5 : 7,
-                      fontSize: 11,
+                      minHeight: isVeryCompact ? 44 : 52,
+                      verticalPadding: isVeryCompact ? 8 : 11,
+                      fontSize: isVeryCompact ? 11.5 : 12.5,
                       onPressed: () => onScoreFinish(FinishType.spin),
                     ),
                   ),
@@ -1598,8 +1597,9 @@ class _ThreePlayerHorizontalPanel extends StatelessWidget {
                     child: _FinishActionButton(
                       label: FinishType.over.buttonLabel,
                       accentColor: AppTheme.electricBlue,
-                      verticalPadding: isVeryCompact ? 5 : 7,
-                      fontSize: 11,
+                      minHeight: isVeryCompact ? 44 : 52,
+                      verticalPadding: isVeryCompact ? 8 : 11,
+                      fontSize: isVeryCompact ? 11.5 : 12.5,
                       onPressed: () => onScoreFinish(FinishType.over),
                     ),
                   ),
@@ -1608,8 +1608,9 @@ class _ThreePlayerHorizontalPanel extends StatelessWidget {
                     child: _FinishActionButton(
                       label: FinishType.burst.buttonLabel,
                       accentColor: AppTheme.goldAccent,
-                      verticalPadding: isVeryCompact ? 5 : 7,
-                      fontSize: 11,
+                      minHeight: isVeryCompact ? 44 : 52,
+                      verticalPadding: isVeryCompact ? 8 : 11,
+                      fontSize: isVeryCompact ? 11.5 : 12.5,
                       onPressed: () => onScoreFinish(FinishType.burst),
                     ),
                   ),
@@ -1618,8 +1619,9 @@ class _ThreePlayerHorizontalPanel extends StatelessWidget {
                     child: _FinishActionButton(
                       label: FinishType.xtreme.buttonLabel,
                       accentColor: AppTheme.neonOrange,
-                      verticalPadding: isVeryCompact ? 5 : 7,
-                      fontSize: 11,
+                      minHeight: isVeryCompact ? 44 : 52,
+                      verticalPadding: isVeryCompact ? 8 : 11,
+                      fontSize: isVeryCompact ? 11.5 : 12.5,
                       onPressed: () => onScoreFinish(FinishType.xtreme),
                     ),
                   ),
@@ -2093,9 +2095,11 @@ class _CombatantScorePanel extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isTight = constraints.maxHeight < 290;
-        final buttonVerticalPadding = isTight ? 7.0 : 10.0;
-        final buttonSpacing = isTight ? 5.0 : 7.0;
+        final isTight = constraints.maxHeight < 330;
+        final buttonMinHeight = isTight ? 46.0 : 56.0;
+        final buttonVerticalPadding = isTight ? 10.0 : 14.0;
+        final buttonSpacing = isTight ? 6.0 : 8.0;
+        final buttonFontSize = isTight ? 13.5 : 15.0;
 
         return Container(
           padding: EdgeInsets.all(isTight ? 10 : 12),
@@ -2235,7 +2239,9 @@ class _CombatantScorePanel extends StatelessWidget {
               _FinishActionButton(
                 label: FinishType.spin.buttonLabel,
                 accentColor: AppTheme.emeraldGreen,
+                minHeight: buttonMinHeight,
                 verticalPadding: buttonVerticalPadding,
+                fontSize: buttonFontSize,
                 onPressed: () => onScoreFinish(FinishType.spin),
               ),
               SizedBox(height: buttonSpacing),
@@ -2245,8 +2251,9 @@ class _CombatantScorePanel extends StatelessWidget {
                     child: _FinishActionButton(
                       label: FinishType.over.buttonLabel,
                       accentColor: AppTheme.electricBlue,
+                      minHeight: buttonMinHeight,
                       verticalPadding: buttonVerticalPadding,
-                      fontSize: 11.5,
+                      fontSize: isTight ? 12.5 : 13.5,
                       onPressed: () => onScoreFinish(FinishType.over),
                     ),
                   ),
@@ -2255,8 +2262,9 @@ class _CombatantScorePanel extends StatelessWidget {
                     child: _FinishActionButton(
                       label: FinishType.burst.buttonLabel,
                       accentColor: AppTheme.goldAccent,
+                      minHeight: buttonMinHeight,
                       verticalPadding: buttonVerticalPadding,
-                      fontSize: 11.5,
+                      fontSize: isTight ? 12.5 : 13.5,
                       onPressed: () => onScoreFinish(FinishType.burst),
                     ),
                   ),
@@ -2266,7 +2274,9 @@ class _CombatantScorePanel extends StatelessWidget {
               _FinishActionButton(
                 label: FinishType.xtreme.buttonLabel,
                 accentColor: AppTheme.neonOrange,
+                minHeight: buttonMinHeight,
                 verticalPadding: buttonVerticalPadding,
+                fontSize: buttonFontSize,
                 onPressed: () => onScoreFinish(FinishType.xtreme),
               ),
             ],
@@ -2280,6 +2290,7 @@ class _CombatantScorePanel extends StatelessWidget {
 class _FinishActionButton extends StatelessWidget {
   final String label;
   final Color accentColor;
+  final double minHeight;
   final double verticalPadding;
   final double fontSize;
   final VoidCallback onPressed;
@@ -2287,41 +2298,56 @@ class _FinishActionButton extends StatelessWidget {
   const _FinishActionButton({
     required this.label,
     required this.accentColor,
+    this.minHeight = 54,
     required this.verticalPadding,
-    this.fontSize = 12.5,
+    this.fontSize = 14.5,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.background,
-      borderRadius: BorderRadius.circular(11),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(11),
-        onTap: onPressed,
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 6,
-            vertical: verticalPadding,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: accentColor.withValues(alpha: 0.55),
-              width: 1.2,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      child: Material(
+        color: AppTheme.background,
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          onTap: onPressed,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: verticalPadding,
             ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: accentColor,
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: accentColor.withValues(alpha: 0.7),
+                width: 1.5,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: accentColor.withValues(alpha: 0.12),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ),
         ),
