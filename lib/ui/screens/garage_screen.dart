@@ -438,11 +438,19 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
         ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 380;
+            final horizontalPad = isCompact ? 14.0 : 20.0;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
               const SizedBox(height: 8),
               TextField(
                 controller: _searchController,
@@ -562,6 +570,10 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
               ),
             ],
           ),
+        ),
+        ),
+        );
+        },
         ),
       ),
     );

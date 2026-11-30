@@ -75,12 +75,25 @@ class BeybladeDetailScreen extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 380;
+            final horizontalPad = isCompact ? 14.0 : 20.0;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPad,
+                    10,
+                    horizontalPad,
+                    32,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
               // 1. Encabezado del Beyblade
               Container(
                 padding: const EdgeInsets.all(18),
@@ -345,44 +358,49 @@ class BeybladeDetailScreen extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            const Text(
-                              'BATALLAS GANADAS / JUGADAS',
-                              style: TextStyle(
-                                color: AppTheme.textMuted,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              const Text(
+                                'BATALLAS GANADAS / JUGADAS',
+                                style: TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: <Widget>[
-                                Text(
-                                  '${beyblade.wins} / ${beyblade.totalMatches}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textPrimary,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: <Widget>[
+                                  Text(
+                                    '${beyblade.wins} / ${beyblade.totalMatches}',
+                                    style: const TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  '(${beyblade.wins}W - ${beyblade.losses}L - ${beyblade.draws}D)',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                  Text(
+                                    '(${beyblade.wins}W - ${beyblade.losses}L - ${beyblade.draws}D)',
+                                    style: const TextStyle(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: <Widget>[
@@ -402,7 +420,7 @@ class BeybladeDetailScreen extends ConsumerWidget {
                                 color: beyblade.totalMatches > 0
                                     ? beyAccent
                                     : AppTheme.textSecondary,
-                                fontSize: 24,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -561,6 +579,10 @@ class BeybladeDetailScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+      );
+      },
+      ),
       ),
     );
   }
@@ -774,6 +796,9 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
     this.onDelete,
   });
 
+  static const Color _standardWinnerColor = Color(0xFF00E676);
+  static const Color _perfectGoldColor = Color(0xFFFFD700);
+
   @override
   Widget build(BuildContext context) {
     final formattedDate =
@@ -782,11 +807,6 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
     final isVictory = winnerId == currentBeybladeId;
     final isDraw = winnerId == null;
 
-    final statusLabel = isDraw ? 'EMPATE' : (isVictory ? 'VICTORIA' : 'DERROTA');
-    final statusColor = isDraw
-        ? AppTheme.textSecondary
-        : (isVictory ? AppTheme.emeraldGreen : const Color(0xFFEF4444));
-
     final myScore = battle.beyblade1Id == currentBeybladeId
         ? battle.score1
         : (battle.beyblade2Id == currentBeybladeId
@@ -794,17 +814,38 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
             : (battle.score3 ?? 0));
 
     final rivals = <String>[];
+    final rivalScores = <int>[];
     if (battle.beyblade1Id != currentBeybladeId) {
       rivals.add('${battle.beyblade1Name} (${battle.score1})');
+      rivalScores.add(battle.score1);
     }
     if (battle.beyblade2Id != currentBeybladeId) {
       rivals.add('${battle.beyblade2Name} (${battle.score2})');
+      rivalScores.add(battle.score2);
     }
     if (battle.isThreePlayer &&
         battle.beyblade3Id != null &&
         battle.beyblade3Id != currentBeybladeId) {
-      rivals.add('${battle.beyblade3Name ?? "BLADER 3"} (${battle.score3 ?? 0})');
+      final s3 = battle.score3 ?? 0;
+      rivals.add('${battle.beyblade3Name ?? "BLADER 3"} ($s3)');
+      rivalScores.add(s3);
     }
+
+    final isPerfectVictory = isVictory &&
+        rivalScores.isNotEmpty &&
+        rivalScores.every((score) => score == 0);
+
+    final statusLabel = isDraw
+        ? 'EMPATE'
+        : (isPerfectVictory
+            ? 'VICTORIA PERFECTA'
+            : (isVictory ? 'VICTORIA' : 'DERROTA'));
+
+    final statusColor = isDraw
+        ? AppTheme.textSecondary
+        : (isPerfectVictory
+            ? _perfectGoldColor
+            : (isVictory ? _standardWinnerColor : const Color(0xFFEF4444)));
 
     final myFinishes = battle.finishesForBeyblade(currentBeybladeId);
 
@@ -814,8 +855,18 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: statusColor.withValues(alpha: 0.4),
+          color: statusColor.withValues(alpha: isPerfectVictory ? 0.65 : 0.4),
+          width: isPerfectVictory ? 1.5 : 1.0,
         ),
+        boxShadow: isPerfectVictory
+            ? <BoxShadow>[
+                BoxShadow(
+                  color: _perfectGoldColor.withValues(alpha: 0.14),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -824,39 +875,56 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: statusColor.withValues(alpha: 0.55),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (isPerfectVictory) ...<Widget>[
+                            const Icon(
+                              Icons.workspace_premium_rounded,
+                              size: 12,
+                              color: _perfectGoldColor,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            statusLabel,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Text(
-                      statusLabel,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
+                    Text(
+                      formattedDate,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    formattedDate,
-                    style: const TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (onDelete != null)
                 InkWell(
@@ -880,8 +948,10 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   'VS ${rivals.join(" • ")}',
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
+                  style: TextStyle(
+                    color: isPerfectVictory
+                        ? _perfectGoldColor
+                        : AppTheme.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
@@ -898,7 +968,11 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.background,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.borderSubtle),
+                  border: Border.all(
+                    color: isPerfectVictory
+                        ? _perfectGoldColor.withValues(alpha: 0.55)
+                        : AppTheme.borderSubtle,
+                  ),
                 ),
                 child: Text(
                   '$myScore PTS',

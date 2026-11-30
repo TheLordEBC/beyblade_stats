@@ -854,16 +854,20 @@ class StadiumScreen extends ConsumerWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isCompactHeight = constraints.maxHeight < 580;
+                final isCompactWidth = constraints.maxWidth < 380;
 
-                return Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    12,
-                    isCompactHeight ? 4 : 6,
-                    12,
-                    isCompactHeight ? 8 : 10,
-                  ),
-                  child: Column(
-                    children: <Widget>[
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        isCompactWidth ? 10 : 12,
+                        isCompactHeight ? 4 : 6,
+                        isCompactWidth ? 10 : 12,
+                        isCompactHeight ? 8 : 10,
+                      ),
+                      child: Column(
+                        children: <Widget>[
                       if (!battleState.isThreePlayer) ...<Widget>[
                         // Modo 2 Jugadores: Selectores superiores + 2 paneles lado a lado
                         Row(
@@ -1250,6 +1254,8 @@ class StadiumScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+                ),
                 );
               },
             ),

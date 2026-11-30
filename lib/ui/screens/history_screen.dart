@@ -396,14 +396,27 @@ class HistoryScreen extends ConsumerWidget {
         ),
       ),
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: <Widget>[
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 380;
+            final horizontalPad = isCompact ? 14.0 : 20.0;
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: CustomScrollView(
+                  slivers: <Widget>[
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPad,
+                        8,
+                        horizontalPad,
+                        0,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
                     const Text(
                       'PODIO OLÍMPICO • TOP 3 BEYBLADES',
                       style: TextStyle(
@@ -611,7 +624,12 @@ class HistoryScreen extends ConsumerWidget {
                 final dailyGroups = _groupBattlesByDay(battles);
 
                 return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPad,
+                    0,
+                    horizontalPad,
+                    32,
+                  ),
                   sliver: SliverList.separated(
                     itemCount: dailyGroups.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -647,6 +665,10 @@ class HistoryScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+        ),
+        );
+        },
         ),
       ),
     );

@@ -363,71 +363,82 @@ class CompareScreen extends ConsumerWidget {
               : const <BattleRecord>[];
 
           return SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              children: <Widget>[
-                // Selector de modo: "Estadio" (sincronizado en vivo) vs "Libre" (manual)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.borderSubtle),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      const Flexible(
-                        child: Text(
-                          'MODO DE COMPARACIÓN',
-                          style: TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 380;
+                final horizontalPad = isCompact ? 14.0 : 20.0;
+
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPad,
+                        8,
+                        horizontalPad,
+                        32,
+                      ),
+                      children: <Widget>[
+                        // Selector de modo: "Estadio" (sincronizado en vivo) vs "Libre" (manual)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SegmentedButton<CompareSyncMode>(
-                        showSelectedIcon: false,
-                        style: const ButtonStyle(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        segments: CompareSyncMode.values.map((mode) {
-                          return ButtonSegment<CompareSyncMode>(
-                            value: mode,
-                            icon: Icon(mode.icon, size: 15),
-                            label: Text(
-                              mode.label,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                          decoration: BoxDecoration(
+                            color: AppTheme.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: <Widget>[
+                              const Text(
+                                'MODO DE COMPARACIÓN',
+                                style: TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.6,
+                                ),
                               ),
-                            ),
-                          );
-                        }).toList(),
-                        selected: <CompareSyncMode>{selection.mode},
-                        onSelectionChanged: (newSet) {
-                          if (newSet.isEmpty) return;
-                          HapticFeedback.selectionClick();
-                          ref
-                              .read(compareSelectionProvider.notifier)
-                              .setMode(
-                                newSet.first,
-                                stadiumBey1Id: stadium1?.id ?? bey1.id,
-                                stadiumBey2Id: stadium2?.id ?? bey2.id,
-                              );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+                              SegmentedButton<CompareSyncMode>(
+                                showSelectedIcon: false,
+                                style: const ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                segments: CompareSyncMode.values.map((mode) {
+                                  return ButtonSegment<CompareSyncMode>(
+                                    value: mode,
+                                    icon: Icon(mode.icon, size: 15),
+                                    label: Text(
+                                      mode.label,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                                selected: <CompareSyncMode>{selection.mode},
+                                onSelectionChanged: (newSet) {
+                                  if (newSet.isEmpty) return;
+                                  HapticFeedback.selectionClick();
+                                  ref
+                                      .read(compareSelectionProvider.notifier)
+                                      .setMode(
+                                        newSet.first,
+                                        stadiumBey1Id: stadium1?.id ?? bey1.id,
+                                        stadiumBey2Id: stadium2?.id ?? bey2.id,
+                                      );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
                 const SizedBox(height: 12),
                 Row(
                   children: <Widget>[
@@ -588,6 +599,10 @@ class CompareScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+            ),
+            );
+            },
             ),
           );
         },
