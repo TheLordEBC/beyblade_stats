@@ -14,6 +14,7 @@ import 'beyblade_detail_screen.dart';
 
 enum RankingSortCategory {
   winRate('Mejor Win Rate', null, AppTheme.goldAccent),
+  perfectVictories('Victorias Perfectas', null, Color(0xFFFFD700)),
   attack('Más Ataque', BeybladeType.attack, AppTheme.attackTypeBlue),
   defense('Más Defensa', BeybladeType.defense, AppTheme.defenseTypeGreen),
   stamina('Más Resistencia', BeybladeType.stamina, AppTheme.staminaTypeYellow);
@@ -71,9 +72,21 @@ class HistoryScreen extends ConsumerWidget {
     'Dic',
   ];
 
+  Map<int, int> _computePerfectWinsMap(List<BattleRecord> battles) {
+    final counts = <int, int>{};
+    for (final battle in battles) {
+      final wId = battle.resolvedWinnerId;
+      if (wId != null && battle.isPerfectVictoryFor(wId)) {
+        counts[wId] = (counts[wId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
   List<Beyblade> _computeTop3(
     List<Beyblade> allBeyblades,
     RankingSortCategory category,
+    Map<int, int> perfectWinsMap,
   ) {
     final sorted = List<Beyblade>.of(allBeyblades)
       ..sort((a, b) {
@@ -84,6 +97,16 @@ class HistoryScreen extends ConsumerWidget {
             if (aHasMatches != bHasMatches) {
               return bHasMatches.compareTo(aHasMatches);
             }
+            final rateCmp = b.winRate.compareTo(a.winRate);
+            if (rateCmp != 0) return rateCmp;
+            final winsCmp = b.wins.compareTo(a.wins);
+            if (winsCmp != 0) return winsCmp;
+            return a.name.compareTo(b.name);
+          case RankingSortCategory.perfectVictories:
+            final aPerfect = a.id != null ? (perfectWinsMap[a.id!] ?? 0) : 0;
+            final bPerfect = b.id != null ? (perfectWinsMap[b.id!] ?? 0) : 0;
+            final perfectCmp = bPerfect.compareTo(aPerfect);
+            if (perfectCmp != 0) return perfectCmp;
             final rateCmp = b.winRate.compareTo(a.winRate);
             if (rateCmp != 0) return rateCmp;
             final winsCmp = b.wins.compareTo(a.wins);
@@ -448,6 +471,13 @@ class HistoryScreen extends ConsumerWidget {
                                       category.beybladeType!,
                                       size: 18,
                                     )
+                                  else if (category ==
+                                      RankingSortCategory.perfectVictories)
+                                    Icon(
+                                      Icons.workspace_premium_rounded,
+                                      size: 16,
+                                      color: chipColor,
+                                    )
                                   else
                                     Icon(
                                       Icons.emoji_events_rounded,
@@ -489,7 +519,14 @@ class HistoryScreen extends ConsumerWidget {
                     const SizedBox(height: 14),
                     beybladesAsync.when(
                       data: (beyblades) {
-                        final top3 = _computeTop3(beyblades, selectedCategory);
+                        final perfectWinsMap = _computePerfectWinsMap(
+                          battlesAsync.valueOrNull ?? const <BattleRecord>[],
+                        );
+                        final top3 = _computeTop3(
+                          beyblades,
+                          selectedCategory,
+                          perfectWinsMap,
+                        );
                         if (top3.isEmpty) {
                           return Container(
                             width: double.infinity,
@@ -512,6 +549,7 @@ class HistoryScreen extends ConsumerWidget {
                         return _OlympicPodiumSection(
                           topBeyblades: top3,
                           category: selectedCategory,
+                          perfectWinsMap: perfectWinsMap,
                           onTapBeyblade: (bey) {
                             HapticFeedback.selectionClick();
                             Navigator.of(context).push(
@@ -678,11 +716,13 @@ class HistoryScreen extends ConsumerWidget {
 class _OlympicPodiumSection extends StatelessWidget {
   final List<Beyblade> topBeyblades;
   final RankingSortCategory category;
+  final Map<int, int> perfectWinsMap;
   final ValueChanged<Beyblade> onTapBeyblade;
 
   const _OlympicPodiumSection({
     required this.topBeyblades,
     required this.category,
+    required this.perfectWinsMap,
     required this.onTapBeyblade,
   });
 
@@ -694,6 +734,9 @@ class _OlympicPodiumSection extends StatelessWidget {
     switch (category) {
       case RankingSortCategory.winRate:
         return '${bey.winRate.toStringAsFixed(1)}%';
+      case RankingSortCategory.perfectVictories:
+        final count = bey.id != null ? (perfectWinsMap[bey.id!] ?? 0) : 0;
+        return '$count ${count == 1 ? "Perfecta" : "Perfectas"}';
       case RankingSortCategory.attack:
         return '${bey.totalAttack} ATQ';
       case RankingSortCategory.defense:
@@ -707,6 +750,8 @@ class _OlympicPodiumSection extends StatelessWidget {
     switch (category) {
       case RankingSortCategory.winRate:
         return '${bey.wins}W-${bey.losses}L-${bey.draws}D';
+      case RankingSortCategory.perfectVictories:
+        return '${bey.wins}W • ${bey.winRate.toStringAsFixed(0)}%';
       case RankingSortCategory.attack:
         return 'B:${bey.bladeAttack}•R:${bey.ratchetAttack}•P:${bey.bitAttack}';
       case RankingSortCategory.defense:

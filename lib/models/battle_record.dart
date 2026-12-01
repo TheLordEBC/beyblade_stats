@@ -144,6 +144,29 @@ class BattleRecord {
 
   bool get isDraw => resolvedWinnerId == null;
 
+  bool get isPerfectVictory {
+    final wId = resolvedWinnerId;
+    if (wId == null) return false;
+    return isPerfectVictoryFor(wId);
+  }
+
+  bool isPerfectVictoryFor(int beybladeId) {
+    final wId = resolvedWinnerId;
+    if (wId == null || wId != beybladeId) return false;
+
+    if (isThreePlayer) {
+      final s3 = score3 ?? 0;
+      if (beyblade1Id == beybladeId) return score2 == 0 && s3 == 0;
+      if (beyblade2Id == beybladeId) return score1 == 0 && s3 == 0;
+      if (beyblade3Id == beybladeId) return score1 == 0 && score2 == 0;
+      return false;
+    }
+
+    if (beyblade1Id == beybladeId) return score2 == 0;
+    if (beyblade2Id == beybladeId) return score1 == 0;
+    return false;
+  }
+
   Map<String, Object?> toMap() {
     return <String, Object?>{
       if (id != null) 'id': id,

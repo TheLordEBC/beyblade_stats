@@ -994,22 +994,30 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
                 if (myFinishes.spinCount > 0)
                   _SmallFinishTag(
                     text: '${myFinishes.spinCount}x Spin',
-                    color: AppTheme.emeraldGreen,
+                    color: isPerfectVictory
+                        ? _perfectGoldColor
+                        : AppTheme.emeraldGreen,
                   ),
                 if (myFinishes.overCount > 0)
                   _SmallFinishTag(
                     text: '${myFinishes.overCount}x Over',
-                    color: AppTheme.electricBlue,
+                    color: isPerfectVictory
+                        ? _perfectGoldColor
+                        : AppTheme.electricBlue,
                   ),
                 if (myFinishes.burstCount > 0)
                   _SmallFinishTag(
                     text: '${myFinishes.burstCount}x Burst',
-                    color: AppTheme.goldAccent,
+                    color: isPerfectVictory
+                        ? _perfectGoldColor
+                        : AppTheme.goldAccent,
                   ),
                 if (myFinishes.xtremeCount > 0)
                   _SmallFinishTag(
                     text: '${myFinishes.xtremeCount}x Xtreme',
-                    color: AppTheme.neonOrange,
+                    color: isPerfectVictory
+                        ? _perfectGoldColor
+                        : AppTheme.neonOrange,
                   ),
               ],
             ),

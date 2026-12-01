@@ -892,12 +892,16 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
     return 0;
   }
 
+  static const Color _perfectGoldColor = Color(0xFFFFD700);
+
   List<Widget> _buildFinishPillsFor(
     String beyName,
     PlayerFinishBreakdown breakdown,
-    Color accentColor,
-  ) {
+    Color accentColor, {
+    bool isPerfectGold = false,
+  }) {
     if (breakdown.totalFinishes == 0) return const <Widget>[];
+    final effectiveLabelColor = isPerfectGold ? _perfectGoldColor : accentColor;
     return <Widget>[
       Row(
         mainAxisSize: MainAxisSize.min,
@@ -905,7 +909,7 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
           Text(
             '$beyName:',
             style: TextStyle(
-              color: accentColor,
+              color: effectiveLabelColor,
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
             ),
@@ -919,22 +923,30 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                 if (breakdown.spinCount > 0)
                   _MiniFinishChip(
                     label: '${breakdown.spinCount}x Spin',
-                    color: AppTheme.emeraldGreen,
+                    color: isPerfectGold
+                        ? _perfectGoldColor
+                        : AppTheme.emeraldGreen,
                   ),
                 if (breakdown.overCount > 0)
                   _MiniFinishChip(
                     label: '${breakdown.overCount}x Over',
-                    color: AppTheme.electricBlue,
+                    color: isPerfectGold
+                        ? _perfectGoldColor
+                        : AppTheme.electricBlue,
                   ),
                 if (breakdown.burstCount > 0)
                   _MiniFinishChip(
                     label: '${breakdown.burstCount}x Burst',
-                    color: AppTheme.goldAccent,
+                    color: isPerfectGold
+                        ? _perfectGoldColor
+                        : AppTheme.goldAccent,
                   ),
                 if (breakdown.xtremeCount > 0)
                   _MiniFinishChip(
                     label: '${breakdown.xtremeCount}x Xtreme',
-                    color: AppTheme.neonOrange,
+                    color: isPerfectGold
+                        ? _perfectGoldColor
+                        : AppTheme.neonOrange,
                   ),
               ],
             ),
@@ -1047,25 +1059,34 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                               bey1.id != null && winnerId == bey1.id;
                           final isBey2Winner =
                               bey2.id != null && winnerId == bey2.id;
+                          final isPerfectVictory = battle.isPerfectVictory;
 
-                          final String winnerText;
-                          final Color winnerAccent;
+                          final String winnerName;
+                          final Color baseWinnerAccent;
                           if (isBey1Winner) {
-                            winnerText = 'GANADOR: ${bey1.name}';
-                            winnerAccent = bey1Color;
+                            winnerName = bey1.name;
+                            baseWinnerAccent = bey1Color;
                           } else if (isBey2Winner) {
-                            winnerText = 'GANADOR: ${bey2.name}';
-                            winnerAccent = bey2Color;
+                            winnerName = bey2.name;
+                            baseWinnerAccent = bey2Color;
                           } else if (winnerId != null &&
                               battle.isThreePlayer &&
                               battle.beyblade3Id == winnerId) {
-                            winnerText =
-                                'GANADOR: ${battle.beyblade3Name ?? "BLADER 3"}';
-                            winnerAccent = AppTheme.emeraldGreen;
+                            winnerName = battle.beyblade3Name ?? 'BLADER 3';
+                            baseWinnerAccent = AppTheme.emeraldGreen;
                           } else {
-                            winnerText = 'EMPATE';
-                            winnerAccent = AppTheme.textSecondary;
+                            winnerName = '';
+                            baseWinnerAccent = AppTheme.textSecondary;
                           }
+
+                          final String winnerText = winnerId == null
+                              ? 'EMPATE'
+                              : isPerfectVictory
+                                  ? 'VICTORIA PERFECTA • $winnerName'
+                                  : 'GANADOR: $winnerName';
+                          final Color winnerAccent = isPerfectVictory
+                              ? _perfectGoldColor
+                              : baseWinnerAccent;
 
                           final s1 = _scoreForBey(battle, bey1.id);
                           final s2 = _scoreForBey(battle, bey2.id);
@@ -1083,8 +1104,21 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                               color: AppTheme.background,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: winnerAccent.withValues(alpha: 0.45),
+                                color: isPerfectVictory
+                                    ? _perfectGoldColor.withValues(alpha: 0.75)
+                                    : winnerAccent.withValues(alpha: 0.45),
+                                width: isPerfectVictory ? 1.5 : 1.0,
                               ),
+                              boxShadow: isPerfectVictory
+                                  ? <BoxShadow>[
+                                      BoxShadow(
+                                        color: _perfectGoldColor
+                                            .withValues(alpha: 0.14),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -1112,6 +1146,7 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                         ),
                                       ],
                                     ),
+                                    const SizedBox(width: 8),
                                     Flexible(
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
@@ -1135,7 +1170,11 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                           children: <Widget>[
                                             if (winnerId != null) ...<Widget>[
                                               Icon(
-                                                Icons.emoji_events_rounded,
+                                                isPerfectVictory
+                                                    ? Icons
+                                                        .workspace_premium_rounded
+                                                    : Icons
+                                                        .emoji_events_rounded,
                                                 size: 12,
                                                 color: winnerAccent,
                                               ),
@@ -1167,7 +1206,9 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                         bey1.name,
                                         style: TextStyle(
                                           color: isBey1Winner
-                                              ? bey1Color
+                                              ? (isPerfectVictory
+                                                  ? _perfectGoldColor
+                                                  : bey1Color)
                                               : AppTheme.textPrimary,
                                           fontSize: 14,
                                           fontWeight: isBey1Winner
@@ -1187,13 +1228,18 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                         color: AppTheme.surface,
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(
-                                          color: AppTheme.borderSubtle,
+                                          color: isPerfectVictory
+                                              ? _perfectGoldColor
+                                                  .withValues(alpha: 0.6)
+                                              : AppTheme.borderSubtle,
                                         ),
                                       ),
                                       child: Text(
                                         '$s1  -  $s2',
-                                        style: const TextStyle(
-                                          color: AppTheme.textPrimary,
+                                        style: TextStyle(
+                                          color: isPerfectVictory
+                                              ? _perfectGoldColor
+                                              : AppTheme.textPrimary,
                                           fontSize: 15,
                                           fontWeight: FontWeight.w900,
                                         ),
@@ -1204,7 +1250,9 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                         bey2.name,
                                         style: TextStyle(
                                           color: isBey2Winner
-                                              ? bey2Color
+                                              ? (isPerfectVictory
+                                                  ? _perfectGoldColor
+                                                  : bey2Color)
                                               : AppTheme.textPrimary,
                                           fontSize: 14,
                                           fontWeight: isBey2Winner
@@ -1227,6 +1275,8 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                     bey1.name,
                                     f1,
                                     bey1Color,
+                                    isPerfectGold:
+                                        isBey1Winner && isPerfectVictory,
                                   ),
                                   if (f1.totalFinishes > 0 &&
                                       f2.totalFinishes > 0)
@@ -1235,6 +1285,8 @@ class _DirectMatchupsBottomSheet extends StatelessWidget {
                                     bey2.name,
                                     f2,
                                     bey2Color,
+                                    isPerfectGold:
+                                        isBey2Winner && isPerfectVictory,
                                   ),
                                 ],
                               ],

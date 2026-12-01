@@ -8,6 +8,7 @@ import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auto_scroll_marquee_text.dart';
 
 enum FinishType {
   spin('Spin Finish', '+1 Spin', 1),
@@ -1782,83 +1783,55 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            playerLabel,
-                            style: TextStyle(
-                              color: accentColor,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        AppTheme.buildSpinBadge(beyblade.spinDirection),
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
                           ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            AppTheme.buildSpinBadge(beyblade.spinDirection),
-                            const SizedBox(width: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: lineColor.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: lineColor.withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Text(
-                                beyblade.line.code,
-                                style: TextStyle(
-                                  color: lineColor,
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
+                          decoration: BoxDecoration(
+                            color: lineColor.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: lineColor.withValues(alpha: 0.55),
                             ),
-                          ],
+                          ),
+                          child: Text(
+                            beyblade.line.code,
+                            style: TextStyle(
+                              color: lineColor,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      beyblade.name,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: 6),
                     Row(
                       children: <Widget>[
                         const Flexible(
                           child: Text(
                             'Cambiar',
                             style: TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: 3),
                         Icon(
                           Icons.swap_horiz_rounded,
-                          size: 12,
+                          size: 14,
                           color: accentColor,
                         ),
                       ],
@@ -2148,9 +2121,13 @@ class _CombatantScorePanel extends StatelessWidget {
     required this.onScoreFinish,
   });
 
-  String _formatParts() {
+  String _formatBladeName() {
+    final blade = beyblade.blade.trim();
+    return blade.isNotEmpty ? blade : beyblade.name;
+  }
+
+  String _formatSecondaryParts() {
     final parts = <String>[
-      if (beyblade.blade.trim().isNotEmpty) beyblade.blade.trim(),
       if (beyblade.ratchet.trim().isNotEmpty) beyblade.ratchet.trim(),
       if (beyblade.bit.trim().isNotEmpty) beyblade.bit.trim(),
     ];
@@ -2249,27 +2226,31 @@ class _CombatantScorePanel extends StatelessWidget {
                 ],
               ),
               SizedBox(height: isTight ? 4 : 6),
-              Text(
-                beyblade.name,
+              AutoScrollMarqueeText(
+                text: _formatBladeName(),
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppTheme.textPrimary,
-                  fontSize: isTight ? 14.5 : 16,
+                  fontSize: isTight ? 14.5 : 16.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 1),
-              Text(
-                _formatParts(),
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
+              const SizedBox(height: 2),
+              Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _formatSecondaryParts(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: isTight ? 13.5 : 15.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
               SizedBox(height: isTight ? 4 : 6),
               ClipRRect(
