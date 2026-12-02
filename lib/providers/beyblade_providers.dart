@@ -188,6 +188,11 @@ class FinishCategoryLeader {
   bool get hasData => leader != null && count > 0;
   bool get hasTie => tiedLeaders.length > 1;
 
+  bool isLeader(int? beybladeId) {
+    if (!hasData || beybladeId == null) return false;
+    return tiedLeaders.any((b) => b.id == beybladeId);
+  }
+
   String get concatenatedLeaderNames {
     if (tiedLeaders.isEmpty) return leader?.name ?? 'Sin datos';
     return tiedLeaders.map((b) => b.name).join(' • ');

@@ -656,6 +656,7 @@ class StadiumScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final beybladesAsync = ref.watch(beybladeListProvider);
     final battleState = ref.watch(stadiumBattleProvider);
+    final finishLeaders = ref.watch(topFinishLeadersProvider);
 
     ref.listen<StadiumBattleState>(stadiumBattleProvider, (previous, next) {
       if (next.hasReachedTarget &&
@@ -871,78 +872,86 @@ class StadiumScreen extends ConsumerWidget {
                         children: <Widget>[
                       if (!battleState.isThreePlayer) ...<Widget>[
                         // Modo 2 Jugadores: Selectores superiores + 2 paneles lado a lado
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: _BitBeastAvatarSelectorCard(
-                                playerLabel: 'BLADER 1',
-                                beyblade: bey1,
-                                accentColor: bey1Accent,
-                                isCompact: isCompactHeight,
-                                onTap: () => _openBitBeastPickerModal(
-                                  context: context,
-                                  playerNumber: 1,
-                                  beyblades: beyblades,
-                                  selectedId: bey1.id,
-                                  excludedIds: <int>{
-                                    if (bey2.id != null) bey2.id!,
-                                  },
-                                  onSelected: (id) {
-                                    ref
-                                        .read(stadiumBattleProvider.notifier)
-                                        .selectBeybladeForPlayer(1, id);
-                                  },
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 5),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.surface,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border:
-                                      Border.all(color: AppTheme.borderSubtle),
-                                ),
-                                child: const Text(
-                                  'VS',
-                                  style: TextStyle(
-                                    color: AppTheme.textMuted,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.7,
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Expanded(
+                                child: _BitBeastAvatarSelectorCard(
+                                  playerLabel: 'BLADER 1',
+                                  beyblade: bey1,
+                                  accentColor: bey1Accent,
+                                  isCompact: isCompactHeight,
+                                  finishLeaders: finishLeaders,
+                                  onTap: () => _openBitBeastPickerModal(
+                                    context: context,
+                                    playerNumber: 1,
+                                    beyblades: beyblades,
+                                    selectedId: bey1.id,
+                                    excludedIds: <int>{
+                                      if (bey2.id != null) bey2.id!,
+                                    },
+                                    onSelected: (id) {
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .selectBeybladeForPlayer(1, id);
+                                    },
                                   ),
                                 ),
                               ),
-                            ),
-                            Expanded(
-                              child: _BitBeastAvatarSelectorCard(
-                                playerLabel: 'BLADER 2',
-                                beyblade: bey2,
-                                accentColor: bey2Accent,
-                                isCompact: isCompactHeight,
-                                onTap: () => _openBitBeastPickerModal(
-                                  context: context,
-                                  playerNumber: 2,
-                                  beyblades: beyblades,
-                                  selectedId: bey2.id,
-                                  excludedIds: <int>{
-                                    if (bey1.id != null) bey1.id!,
-                                  },
-                                  onSelected: (id) {
-                                    ref
-                                        .read(stadiumBattleProvider.notifier)
-                                        .selectBeybladeForPlayer(2, id);
-                                  },
+                              Center(
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 5),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.surface,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppTheme.borderSubtle,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'VS',
+                                      style: TextStyle(
+                                        color: AppTheme.textMuted,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.7,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                              Expanded(
+                                child: _BitBeastAvatarSelectorCard(
+                                  playerLabel: 'BLADER 2',
+                                  beyblade: bey2,
+                                  accentColor: bey2Accent,
+                                  isCompact: isCompactHeight,
+                                  finishLeaders: finishLeaders,
+                                  onTap: () => _openBitBeastPickerModal(
+                                    context: context,
+                                    playerNumber: 2,
+                                    beyblades: beyblades,
+                                    selectedId: bey2.id,
+                                    excludedIds: <int>{
+                                      if (bey1.id != null) bey1.id!,
+                                    },
+                                    onSelected: (id) {
+                                      ref
+                                          .read(stadiumBattleProvider.notifier)
+                                          .selectBeybladeForPlayer(2, id);
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         SizedBox(height: isCompactHeight ? 8 : 10),
                         Expanded(
@@ -1711,6 +1720,7 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
   final Beyblade beyblade;
   final Color accentColor;
   final bool isCompact;
+  final TopFinishLeadersSummary finishLeaders;
   final VoidCallback onTap;
 
   const _BitBeastAvatarSelectorCard({
@@ -1718,8 +1728,96 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
     required this.beyblade,
     required this.accentColor,
     required this.isCompact,
+    required this.finishLeaders,
     required this.onTap,
   });
+
+  List<Widget> _buildChampionMedals() {
+    final beyId = beyblade.id;
+    if (beyId == null) return const <Widget>[];
+
+    final medals = <Widget>[];
+    if (finishLeaders.topSpin.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.cyclone_rounded,
+          color: AppTheme.emeraldGreen,
+          tooltip: 'Campeón Spin Finish',
+        ),
+      );
+    }
+    if (finishLeaders.topOver.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.logout_rounded,
+          color: Color(0xFF06B6D4),
+          tooltip: 'Campeón Over Finish',
+        ),
+      );
+    }
+    if (finishLeaders.topBurst.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.flare_rounded,
+          color: AppTheme.goldAccent,
+          tooltip: 'Campeón Burst Finish',
+        ),
+      );
+    }
+    if (finishLeaders.topXtreme.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.bolt_rounded,
+          color: AppTheme.neonOrange,
+          tooltip: 'Campeón Xtreme Finish',
+        ),
+      );
+    }
+    return medals;
+  }
+
+  Widget _buildChampionMedalsSlot(List<Widget> medals) {
+    if (medals.length <= 2) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          medals.first,
+          if (medals.length == 2) ...<Widget>[
+            const SizedBox(height: 3),
+            medals[1],
+          ],
+        ],
+      );
+    }
+
+    // 3 o 4 logros simultáneos: cuadrícula compacta 2x2
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            medals[0],
+            const SizedBox(width: 3),
+            medals[1],
+          ],
+        ),
+        const SizedBox(height: 3),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            medals[2],
+            if (medals.length > 3) ...<Widget>[
+              const SizedBox(width: 3),
+              medals[3],
+            ],
+          ],
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1728,6 +1826,7 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
         beyblade.imagePath!.trim().isNotEmpty &&
         File(beyblade.imagePath!).existsSync();
     final avatarSize = isCompact ? 42.0 : 50.0;
+    final championMedals = _buildChampionMedals();
 
     return Material(
       color: AppTheme.surface,
@@ -1839,7 +1938,55 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (championMedals.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 6),
+                _buildChampionMedalsSlot(championMedals),
+              ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FinishChampionMedal extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+
+  const _FinishChampionMedal({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        width: 19,
+        height: 19,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: color.withValues(alpha: 0.8),
+            width: 1.1,
+          ),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: color.withValues(alpha: 0.25),
+              blurRadius: 6,
+            ),
+          ],
+        ),
+        child: Center(
+          child: Icon(
+            icon,
+            size: 11.5,
+            color: color,
           ),
         ),
       ),
