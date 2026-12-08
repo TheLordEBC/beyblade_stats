@@ -128,9 +128,9 @@ class AppTheme {
       color: Color(0xFF1B5E20),
     ),
     BeyColorOption(
-      label: 'Amarillo clásico',
-      hex: '#FDD835',
-      color: Color(0xFFFDD835),
+      label: 'Amarillo',
+      hex: '#EAB308',
+      color: Color(0xFFEAB308),
     ),
     BeyColorOption(
       label: 'Morado clásico',
@@ -164,11 +164,6 @@ class AppTheme {
       color: Color(0xFFFF6D00),
     ),
     BeyColorOption(
-      label: 'Amarillo Sol',
-      hex: '#FFD600',
-      color: Color(0xFFFFD600),
-    ),
-    BeyColorOption(
       label: 'Verde Esmeralda Brillante',
       hex: '#00E676',
       color: Color(0xFF00E676),
@@ -198,11 +193,6 @@ class AppTheme {
       hex: '#F5F5F5',
       color: Color(0xFFF5F5F5),
     ),
-    BeyColorOption(
-      label: 'Dorado Brillante',
-      hex: '#FFC400',
-      color: Color(0xFFFFC400),
-    ),
   ];
 
   static Color parseColorHex(String? hexString, {Color? fallback}) {
@@ -221,7 +211,7 @@ class AppTheme {
 
   /// Devuelve color de texto/ícono oscuro o blanco automáticamente según la
   /// luminancia del color de fondo para garantizar legibilidad en tonos claros
-  /// como Amarillo Sol (#FFD600), Blanco Hielo (#F5F5F5) o Cian (#00E5FF).
+  /// como Amarillo (#EAB308), Blanco Hielo (#F5F5F5) o Cian (#00E5FF).
   static Color foregroundForColor(Color backgroundColor) {
     return backgroundColor.computeLuminance() > 0.45
         ? const Color(0xFF0B0E14)

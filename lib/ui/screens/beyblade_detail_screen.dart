@@ -554,11 +554,11 @@ class BeybladeDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 )
-              else
+              else ...<Widget>[
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: ownBattles.length,
+                  itemCount: ownBattles.length > 4 ? 4 : ownBattles.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final battle = ownBattles[index];
@@ -576,6 +576,52 @@ class BeybladeDetailScreen extends ConsumerWidget {
                     );
                   },
                 ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: beyAccent,
+                      backgroundColor: beyAccent.withValues(alpha: 0.1),
+                      side: BorderSide(
+                        color: beyAccent.withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: AppTheme.surface,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          ),
+                        ),
+                        builder: (_) => _FullOwnBattleHistorySheet(
+                          beyblade: beyblade,
+                          accentColor: beyAccent,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.history_rounded, size: 18),
+                    label: Text(
+                      'Ver historial completo (${ownBattles.length})',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1054,6 +1100,288 @@ class _SmallFinishTag extends StatelessWidget {
           fontWeight: FontWeight.w800,
         ),
       ),
+    );
+  }
+}
+
+enum _OwnBattleFilter {
+  all('Todas'),
+  victories('Victorias'),
+  defeats('Derrotas'),
+  perfect('Perfectas');
+
+  final String label;
+  const _OwnBattleFilter(this.label);
+}
+
+class _OwnBattleFilterNotifier extends AutoDisposeNotifier<_OwnBattleFilter> {
+  @override
+  _OwnBattleFilter build() => _OwnBattleFilter.all;
+
+  void select(_OwnBattleFilter filter) {
+    state = filter;
+  }
+}
+
+final _ownBattleFilterProvider =
+    NotifierProvider.autoDispose<_OwnBattleFilterNotifier, _OwnBattleFilter>(
+  _OwnBattleFilterNotifier.new,
+);
+
+class _FullOwnBattleHistorySheet extends ConsumerWidget {
+  final Beyblade beyblade;
+  final Color accentColor;
+
+  const _FullOwnBattleHistorySheet({
+    required this.beyblade,
+    required this.accentColor,
+  });
+
+  static const Color _perfectGoldColor = Color(0xFFFFD700);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final beyId = beyblade.id;
+    final selectedFilter = ref.watch(_ownBattleFilterProvider);
+    final allBattles =
+        ref.watch(battleHistoryProvider).valueOrNull ?? const <BattleRecord>[];
+
+    final ownBattles = beyId == null
+        ? const <BattleRecord>[]
+        : allBattles.where((b) => b.involvesBeyblade(beyId)).toList();
+
+    final victoriesCount = beyId == null
+        ? 0
+        : ownBattles.where((b) => b.resolvedWinnerId == beyId).length;
+    final defeatsCount = beyId == null
+        ? 0
+        : ownBattles
+            .where((b) => !b.isDraw && b.resolvedWinnerId != beyId)
+            .length;
+    final perfectCount = beyId == null
+        ? 0
+        : ownBattles.where((b) => b.isPerfectVictoryFor(beyId)).length;
+
+    final filteredBattles = beyId == null
+        ? const <BattleRecord>[]
+        : ownBattles.where((b) {
+            switch (selectedFilter) {
+              case _OwnBattleFilter.all:
+                return true;
+              case _OwnBattleFilter.victories:
+                return b.resolvedWinnerId == beyId;
+              case _OwnBattleFilter.defeats:
+                return !b.isDraw && b.resolvedWinnerId != beyId;
+              case _OwnBattleFilter.perfect:
+                return b.isPerfectVictoryFor(beyId);
+            }
+          }).toList();
+
+    int countFor(_OwnBattleFilter filter) {
+      switch (filter) {
+        case _OwnBattleFilter.all:
+          return ownBattles.length;
+        case _OwnBattleFilter.victories:
+          return victoriesCount;
+        case _OwnBattleFilter.defeats:
+          return defeatsCount;
+        case _OwnBattleFilter.perfect:
+          return perfectCount;
+      }
+    }
+
+    Color colorFor(_OwnBattleFilter filter) {
+      switch (filter) {
+        case _OwnBattleFilter.all:
+          return accentColor;
+        case _OwnBattleFilter.victories:
+          return AppTheme.emeraldGreen;
+        case _OwnBattleFilter.defeats:
+          return const Color(0xFFEF4444);
+        case _OwnBattleFilter.perfect:
+          return _perfectGoldColor;
+      }
+    }
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.78,
+      minChildSize: 0.48,
+      maxChildSize: 0.94,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const Text(
+                          'Historial Completo',
+                          style: TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          beyblade.name,
+                          style: TextStyle(
+                            color: accentColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppTheme.textSecondary,
+                    ),
+                    tooltip: 'Cerrar',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: _OwnBattleFilter.values.map((filter) {
+                    final isSelected = selectedFilter == filter;
+                    final chipAccent = colorFor(filter);
+                    final count = countFor(filter);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        selected: isSelected,
+                        showCheckmark: false,
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            if (filter == _OwnBattleFilter.perfect) ...<Widget>[
+                              Icon(
+                                Icons.workspace_premium_rounded,
+                                size: 14,
+                                color: isSelected
+                                    ? _perfectGoldColor
+                                    : AppTheme.textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              '${filter.label} ($count)',
+                              style: TextStyle(
+                                color: isSelected
+                                    ? chipAccent
+                                    : AppTheme.textSecondary,
+                                fontSize: 12,
+                                fontWeight: isSelected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        backgroundColor: AppTheme.background,
+                        selectedColor: chipAccent.withValues(alpha: 0.16),
+                        side: BorderSide(
+                          color: isSelected
+                              ? chipAccent.withValues(alpha: 0.65)
+                              : AppTheme.borderSubtle,
+                        ),
+                        onSelected: (_) {
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(_ownBattleFilterProvider.notifier)
+                              .select(filter);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: filteredBattles.isEmpty
+                    ? Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppTheme.background,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                selectedFilter == _OwnBattleFilter.perfect
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.filter_list_off_rounded,
+                                color: AppTheme.textMuted,
+                                size: 32,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Sin combates en "${selectedFilter.label}"',
+                                style: const TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollController,
+                        itemCount: filteredBattles.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final battle = filteredBattles[index];
+                          return _IndividualBattleHistoryTile(
+                            battle: battle,
+                            currentBeybladeId: beyId!,
+                            onDelete: battle.id == null
+                                ? null
+                                : () async {
+                                    HapticFeedback.lightImpact();
+                                    await ref
+                                        .read(battleHistoryProvider.notifier)
+                                        .deleteBattle(battle.id!);
+                                  },
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

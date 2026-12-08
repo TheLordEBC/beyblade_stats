@@ -1205,25 +1205,65 @@ class _TopFinishLeaderCard extends StatelessWidget {
                   ),
                 )
               else ...<Widget>[
-                Row(
-                  children: <Widget>[
-                    AppTheme.buildTypeIcon(
-                      leader.type,
-                      size: 18,
+                if (leaderData.hasTie)
+                  AutoScrollMarqueeWidget(
+                    contentKey: leaderData.concatenatedLeaderNames,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        for (var i = 0;
+                            i < leaderData.tiedLeaders.length;
+                            i++) ...<Widget>[
+                          if (i > 0)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(
+                                '•',
+                                style: TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          AppTheme.buildTypeIcon(
+                            leaderData.tiedLeaders[i].type,
+                            size: 17,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            leaderData.tiedLeaders[i].name,
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            maxLines: 1,
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: AutoScrollMarqueeText(
-                        text: leaderData.concatenatedLeaderNames,
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                  )
+                else
+                  Row(
+                    children: <Widget>[
+                      AppTheme.buildTypeIcon(
+                        leader.type,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: AutoScrollMarqueeText(
+                          text: leader.name,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

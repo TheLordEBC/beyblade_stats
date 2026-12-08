@@ -733,8 +733,8 @@ class _EmptyGarageState extends StatelessWidget {
 
 class _BeybladeFormDraft {
   final BeybladeType type;
+  final BeybladeType bladeType;
   final BeybladeType bitType;
-  final bool hasManualBitType;
   final BeybladeLine line;
   final SpinDirection spinDirection;
   final String colorHex;
@@ -757,8 +757,8 @@ class _BeybladeFormDraft {
 
   const _BeybladeFormDraft({
     this.type = BeybladeType.attack,
+    this.bladeType = BeybladeType.attack,
     this.bitType = BeybladeType.attack,
-    this.hasManualBitType = false,
     this.line = BeybladeLine.bx,
     this.spinDirection = SpinDirection.right,
     this.colorHex = Beyblade.defaultColorHex,
@@ -795,8 +795,8 @@ class _BeybladeFormDraft {
   factory _BeybladeFormDraft.fromBeyblade(Beyblade bey) {
     return _BeybladeFormDraft(
       type: bey.type,
+      bladeType: bey.type,
       bitType: bey.bitType,
-      hasManualBitType: bey.bitType != bey.type,
       line: bey.line,
       spinDirection: bey.spinDirection,
       colorHex: bey.colorHex,
@@ -821,8 +821,8 @@ class _BeybladeFormDraft {
 
   _BeybladeFormDraft copyWith({
     BeybladeType? type,
+    BeybladeType? bladeType,
     BeybladeType? bitType,
-    bool? hasManualBitType,
     BeybladeLine? line,
     SpinDirection? spinDirection,
     String? colorHex,
@@ -846,8 +846,8 @@ class _BeybladeFormDraft {
   }) {
     return _BeybladeFormDraft(
       type: type ?? this.type,
+      bladeType: bladeType ?? this.bladeType,
       bitType: bitType ?? this.bitType,
-      hasManualBitType: hasManualBitType ?? this.hasManualBitType,
       line: line ?? this.line,
       spinDirection: spinDirection ?? this.spinDirection,
       colorHex: colorHex ?? this.colorHex,
@@ -880,18 +880,23 @@ class _BeybladeFormDraftNotifier
     state = _BeybladeFormDraft.fromBeyblade(beyblade);
   }
 
-  void setBladeType(BeybladeType type) {
+  /// Selector maestro: sincroniza automáticamente Lámina y Punta al mismo tipo.
+  void setMasterType(BeybladeType type) {
     state = state.copyWith(
       type: type,
-      bitType: state.hasManualBitType ? state.bitType : type,
+      bladeType: type,
+      bitType: type,
     );
   }
 
+  /// Edición independiente del tipo de Lámina (Blade) para combos híbridos.
+  void setBladeType(BeybladeType bladeType) {
+    state = state.copyWith(bladeType: bladeType);
+  }
+
+  /// Edición independiente del tipo de Punta (Bit) para combos híbridos.
   void setBitTypeManually(BeybladeType bitType) {
-    state = state.copyWith(
-      bitType: bitType,
-      hasManualBitType: true,
-    );
+    state = state.copyWith(bitType: bitType);
   }
 
   void setLine(BeybladeLine line) {
@@ -1503,13 +1508,78 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                   },
                 ),
                 const SizedBox(height: 16),
+                // Selector Maestro: Tipo de Bey (sincroniza Lámina y Punta por defecto)
+                const Text(
+                  'Tipo de Bey',
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Actualiza por defecto la Lámina y la Punta; luego puedes editarlas por separado.',
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: BeybladeType.values.map((type) {
+                    final color = AppTheme.colorForType(type);
+                    final isSelected = draft.type == type;
+                    return ChoiceChip(
+                      selected: isSelected,
+                      showCheckmark: false,
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AppTheme.buildTypeIcon(
+                            type,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            type.displayName,
+                            style: TextStyle(
+                              color: isSelected
+                                  ? color
+                                  : AppTheme.textSecondary,
+                              fontSize: 12.5,
+                              fontWeight: isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      backgroundColor: AppTheme.background,
+                      selectedColor: color.withValues(alpha: 0.2),
+                      side: BorderSide(
+                        color: isSelected
+                            ? color.withValues(alpha: 0.85)
+                            : AppTheme.borderSubtle,
+                        width: isSelected ? 1.5 : 1,
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        draftNotifier.setMasterType(type);
+                      },
+                    );
+                  }).toList(),
+                ),
                 const SizedBox(height: 18),
                 // 1. Sección Lámina (Blade) con "Tipo de Lámina"
                 _PartStatsSectionCard(
                   title: '1. Lámina (Blade)',
-                  accentColor: AppTheme.colorForType(draft.type),
+                  accentColor: AppTheme.colorForType(draft.bladeType),
                   leadingIcon: AppTheme.buildTypeIcon(
-                    draft.type,
+                    draft.bladeType,
                     size: 18,
                   ),
                   typeSelector: Column(
@@ -1529,7 +1599,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                         runSpacing: 6,
                         children: BeybladeType.values.map((type) {
                           final color = AppTheme.colorForType(type);
-                          final isSelected = draft.type == type;
+                          final isSelected = draft.bladeType == type;
                           return ChoiceChip(
                             selected: isSelected,
                             showCheckmark: false,
@@ -1689,9 +1759,9 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          if (!draft.hasManualBitType)
+                          if (draft.bitType == draft.type)
                             const Text(
-                              'Sincronizado con Lámina',
+                              'Sincronizado con Tipo de Bey',
                               style: TextStyle(
                                 color: AppTheme.textMuted,
                                 fontSize: 10.5,
