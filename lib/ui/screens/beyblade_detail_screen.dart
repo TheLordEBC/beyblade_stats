@@ -36,6 +36,7 @@ class BeybladeDetailScreen extends ConsumerWidget {
     final beyblade = _resolveCurrentBeyblade(beybladesAsync.valueOrNull);
     final beyAccent = AppTheme.accentForBeyblade(beyblade);
     final typeColor = AppTheme.colorForType(beyblade.type);
+    final bladeTypeColor = AppTheme.colorForType(beyblade.bladeType);
     final bitTypeColor = AppTheme.colorForType(beyblade.bitType);
     final lineColor = AppTheme.colorForLine(beyblade.line);
 
@@ -213,7 +214,7 @@ class BeybladeDetailScreen extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'LÁMINA: ${beyblade.type.displayName.toUpperCase()}',
+                                      'TIPO: ${beyblade.type.displayName.toUpperCase()}',
                                       style: TextStyle(
                                         color: typeColor,
                                         fontSize: 11,
@@ -246,10 +247,10 @@ class BeybladeDetailScreen extends ConsumerWidget {
                                   ? beyblade.blade.trim()
                                   : beyblade.name,
                               icon: AppTheme.buildTypeIcon(
-                                beyblade.type,
+                                beyblade.bladeType,
                                 size: 15,
                               ),
-                              accentColor: typeColor,
+                              accentColor: bladeTypeColor,
                             ),
                           ),
                           Container(

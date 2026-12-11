@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 7;
+  static const int _dbVersion = 8;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -42,6 +42,7 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         type TEXT NOT NULL,
+        bladeType TEXT,
         bitType TEXT,
         line TEXT NOT NULL DEFAULT 'BX',
         spinDirection TEXT NOT NULL DEFAULT 'Derecha',
@@ -215,6 +216,18 @@ class DatabaseHelper {
           );
           battlesColumns.add(col);
         }
+      }
+    }
+
+    if (oldVersion < 8) {
+      if (!existingColumnNames.contains('bladeType')) {
+        await db.execute(
+          'ALTER TABLE $tableBeyblades ADD COLUMN bladeType TEXT',
+        );
+        await db.execute(
+          'UPDATE $tableBeyblades SET bladeType = type WHERE bladeType IS NULL',
+        );
+        existingColumnNames.add('bladeType');
       }
     }
   }

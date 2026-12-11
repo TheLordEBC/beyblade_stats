@@ -77,6 +77,7 @@ class Beyblade {
   final int? id;
   final String name;
   final BeybladeType type;
+  final BeybladeType bladeType;
   final BeybladeType bitType;
   final BeybladeLine line;
   final SpinDirection spinDirection;
@@ -109,6 +110,7 @@ class Beyblade {
     this.id,
     required this.name,
     required this.type,
+    BeybladeType? bladeType,
     BeybladeType? bitType,
     this.line = BeybladeLine.bx,
     this.spinDirection = SpinDirection.right,
@@ -133,7 +135,8 @@ class Beyblade {
     this.bitStamina = 0,
     this.bitDash = 0,
     this.bitBurst = 0,
-  }) : bitType = bitType ?? type;
+  })  : bladeType = bladeType ?? type,
+        bitType = bitType ?? type;
 
   static String buildAutoName({
     required String blade,
@@ -173,6 +176,7 @@ class Beyblade {
       if (id != null) 'id': id,
       'name': name,
       'type': type.name,
+      'bladeType': bladeType.name,
       'bitType': bitType.name,
       'line': line.code,
       'spinDirection': spinDirection.displayName,
@@ -200,6 +204,8 @@ class Beyblade {
     };
   }
 
+  Map<String, Object?> toJson() => toMap();
+
   static int _parseInt(Object? raw, {int fallback = 0}) {
     if (raw is int) return raw;
     if (raw is num) return raw.toInt();
@@ -212,18 +218,25 @@ class Beyblade {
     final rawColorHex = map['color_hex'] as String?;
     final rawSpin =
         (map['spinDirection'] as String?) ?? (map['spin_direction'] as String?);
-    final parsedBladeType =
+    final parsedType =
         BeybladeType.fromString((map['type'] as String?) ?? 'balance');
+    final rawBladeType =
+        (map['bladeType'] as String?) ?? (map['blade_type'] as String?);
+    final parsedBladeType =
+        (rawBladeType != null && rawBladeType.trim().isNotEmpty)
+            ? BeybladeType.fromString(rawBladeType)
+            : parsedType;
     final rawBitType =
         (map['bitType'] as String?) ?? (map['bit_type'] as String?);
     final parsedBitType = (rawBitType != null && rawBitType.trim().isNotEmpty)
         ? BeybladeType.fromString(rawBitType)
-        : parsedBladeType;
+        : parsedType;
 
     return Beyblade(
       id: map['id'] as int?,
       name: (map['name'] as String?) ?? '',
-      type: parsedBladeType,
+      type: parsedType,
+      bladeType: parsedBladeType,
       bitType: parsedBitType,
       line: BeybladeLine.fromString(map['line'] as String?),
       spinDirection: SpinDirection.fromString(rawSpin),
@@ -255,10 +268,14 @@ class Beyblade {
     );
   }
 
+  factory Beyblade.fromJson(Map<String, Object?> json) =>
+      Beyblade.fromMap(json);
+
   Beyblade copyWith({
     int? id,
     String? name,
     BeybladeType? type,
+    BeybladeType? bladeType,
     BeybladeType? bitType,
     BeybladeLine? line,
     SpinDirection? spinDirection,
@@ -289,6 +306,7 @@ class Beyblade {
       id: id ?? this.id,
       name: name ?? this.name,
       type: type ?? this.type,
+      bladeType: bladeType ?? this.bladeType,
       bitType: bitType ?? this.bitType,
       line: line ?? this.line,
       spinDirection: spinDirection ?? this.spinDirection,
@@ -323,6 +341,7 @@ class Beyblade {
         other.id == id &&
         other.name == name &&
         other.type == type &&
+        other.bladeType == bladeType &&
         other.bitType == bitType &&
         other.line == line &&
         other.spinDirection == spinDirection &&
@@ -354,6 +373,7 @@ class Beyblade {
         id,
         name,
         type,
+        bladeType,
         bitType,
         line,
         spinDirection,

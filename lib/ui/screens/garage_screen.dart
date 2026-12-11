@@ -795,7 +795,7 @@ class _BeybladeFormDraft {
   factory _BeybladeFormDraft.fromBeyblade(Beyblade bey) {
     return _BeybladeFormDraft(
       type: bey.type,
-      bladeType: bey.type,
+      bladeType: bey.bladeType,
       bitType: bey.bitType,
       line: bey.line,
       spinDirection: bey.spinDirection,
@@ -1131,6 +1131,7 @@ class _BeybladeFormSheetState extends ConsumerState<_BeybladeFormSheet> {
       id: existing?.id,
       name: generatedName,
       type: draft.type,
+      bladeType: draft.bladeType,
       bitType: draft.bitType,
       line: draft.line,
       spinDirection: draft.spinDirection,

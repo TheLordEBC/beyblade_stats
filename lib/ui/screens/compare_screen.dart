@@ -1494,7 +1494,11 @@ class _CompareBeyHeaderCard extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    AppTheme.buildTypeIcon(beyblade.type, size: 14),
+                    AppTheme.buildTypeIcon(
+                      beyblade.bladeType,
+                      size: 14,
+                      color: AppTheme.colorForType(beyblade.bladeType),
+                    ),
                     const SizedBox(width: 6),
                     const Text(
                       'BLADE:',
@@ -1552,7 +1556,11 @@ class _CompareBeyHeaderCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Row(
                   children: <Widget>[
-                    AppTheme.buildTypeIcon(beyblade.bitType, size: 14),
+                    AppTheme.buildTypeIcon(
+                      beyblade.bitType,
+                      size: 14,
+                      color: AppTheme.colorForType(beyblade.bitType),
+                    ),
                     const SizedBox(width: 6),
                     const Text(
                       'BIT:',
