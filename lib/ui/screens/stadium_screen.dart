@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,17 +24,62 @@ enum FinishType {
   const FinishType(this.fullName, this.buttonLabel, this.points);
 }
 
+class ThreePlayerSlotConfig {
+  final String playerName;
+  final List<int> deckBeybladeIds;
+  final int activeIndex;
+
+  const ThreePlayerSlotConfig({
+    required this.playerName,
+    this.deckBeybladeIds = const <int>[],
+    this.activeIndex = 0,
+  });
+
+  int? get activeBeybladeId {
+    if (deckBeybladeIds.isEmpty) return null;
+    final safeIdx = activeIndex.clamp(0, deckBeybladeIds.length - 1);
+    return deckBeybladeIds[safeIdx];
+  }
+
+  ThreePlayerSlotConfig copyWith({
+    String? playerName,
+    List<int>? deckBeybladeIds,
+    int? activeIndex,
+  }) {
+    return ThreePlayerSlotConfig(
+      playerName: playerName ?? this.playerName,
+      deckBeybladeIds: deckBeybladeIds ?? this.deckBeybladeIds,
+      activeIndex: activeIndex ?? this.activeIndex,
+    );
+  }
+}
+
 class ScoreAction {
   final int playerNumber;
   final FinishType finishType;
+  final int? scoringBeybladeId;
+  final int? p1BeybladeId;
+  final int? p2BeybladeId;
+  final int? p3BeybladeId;
 
   const ScoreAction({
     required this.playerNumber,
     required this.finishType,
+    this.scoringBeybladeId,
+    this.p1BeybladeId,
+    this.p2BeybladeId,
+    this.p3BeybladeId,
   });
 }
 
 class StadiumBattleState {
+  static const List<ThreePlayerSlotConfig> defaultThreePlayerDecks =
+      <ThreePlayerSlotConfig>[
+    ThreePlayerSlotConfig(playerName: 'Jugador 1'),
+    ThreePlayerSlotConfig(playerName: 'Jugador 2'),
+    ThreePlayerSlotConfig(playerName: 'Jugador 3'),
+  ];
+
   final int playerCount;
   final int? beyblade1Id;
   final int? beyblade2Id;
@@ -44,6 +90,8 @@ class StadiumBattleState {
   final int score3;
   final List<ScoreAction> actionHistory;
   final bool victoryDialogTriggered;
+  final List<ThreePlayerSlotConfig> threePlayerDecks;
+  final bool isThreePlayerConfigured;
 
   const StadiumBattleState({
     this.playerCount = 2,
@@ -56,19 +104,39 @@ class StadiumBattleState {
     this.score3 = 0,
     this.actionHistory = const <ScoreAction>[],
     this.victoryDialogTriggered = false,
+    this.threePlayerDecks = defaultThreePlayerDecks,
+    this.isThreePlayerConfigured = false,
   });
 
   bool get isThreePlayer => playerCount == 3;
 
+  ThreePlayerSlotConfig deckForPlayer(int playerNumber) {
+    final idx = (playerNumber - 1).clamp(0, 2);
+    if (idx < threePlayerDecks.length) {
+      return threePlayerDecks[idx];
+    }
+    return ThreePlayerSlotConfig(playerName: 'Jugador $playerNumber');
+  }
+
+  String playerNameFor(int playerNumber) {
+    final raw = deckForPlayer(playerNumber).playerName.trim();
+    return raw.isNotEmpty ? raw : 'Jugador $playerNumber';
+  }
+
   bool get canFight {
     if (beyblade1Id == null || beyblade2Id == null) return false;
-    if (beyblade1Id == beyblade2Id) return false;
     if (isThreePlayer) {
       if (beyblade3Id == null) return false;
-      if (beyblade3Id == beyblade1Id || beyblade3Id == beyblade2Id) {
+      // En modo Deck 3v3v3 dos jugadores distintos pueden compartir un Bey si el Garaje es pequeño.
+      if (!isThreePlayerConfigured &&
+          (beyblade1Id == beyblade2Id ||
+              beyblade3Id == beyblade1Id ||
+              beyblade3Id == beyblade2Id)) {
         return false;
       }
+      return true;
     }
+    if (beyblade1Id == beyblade2Id) return false;
     return true;
   }
 
@@ -82,24 +150,32 @@ class StadiumBattleState {
     return score1 >= targetPoints || score2 >= targetPoints;
   }
 
-  int? get leadingWinnerId {
+  int? get leadingWinnerPlayerNumber {
     if (!hasReachedTarget) return null;
     if (isThreePlayer) {
       if (score1 >= targetPoints && score1 > score2 && score1 > score3) {
-        return beyblade1Id;
+        return 1;
       }
       if (score2 >= targetPoints && score2 > score1 && score2 > score3) {
-        return beyblade2Id;
+        return 2;
       }
       if (score3 >= targetPoints && score3 > score1 && score3 > score2) {
-        return beyblade3Id;
+        return 3;
       }
       return null;
     } else {
-      if (score1 >= targetPoints && score1 > score2) return beyblade1Id;
-      if (score2 >= targetPoints && score2 > score1) return beyblade2Id;
+      if (score1 >= targetPoints && score1 > score2) return 1;
+      if (score2 >= targetPoints && score2 > score1) return 2;
       return null;
     }
+  }
+
+  int? get leadingWinnerId {
+    final winnerPlayer = leadingWinnerPlayerNumber;
+    if (winnerPlayer == 1) return beyblade1Id;
+    if (winnerPlayer == 2) return beyblade2Id;
+    if (winnerPlayer == 3) return beyblade3Id;
+    return null;
   }
 
   StadiumBattleState copyWith({
@@ -116,6 +192,8 @@ class StadiumBattleState {
     int? score3,
     List<ScoreAction>? actionHistory,
     bool? victoryDialogTriggered,
+    List<ThreePlayerSlotConfig>? threePlayerDecks,
+    bool? isThreePlayerConfigured,
   }) {
     return StadiumBattleState(
       playerCount: playerCount ?? this.playerCount,
@@ -129,6 +207,9 @@ class StadiumBattleState {
       actionHistory: actionHistory ?? this.actionHistory,
       victoryDialogTriggered:
           victoryDialogTriggered ?? this.victoryDialogTriggered,
+      threePlayerDecks: threePlayerDecks ?? this.threePlayerDecks,
+      isThreePlayerConfigured:
+          isThreePlayerConfigured ?? this.isThreePlayerConfigured,
     );
   }
 }
@@ -136,6 +217,34 @@ class StadiumBattleState {
 class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
   @override
   StadiumBattleState build() => const StadiumBattleState();
+
+  List<int> _sanitizeDeckIds(
+    List<int> existingDeck,
+    List<int> validIds, {
+    required int seedOffset,
+  }) {
+    if (validIds.isEmpty) return const <int>[];
+    final validSet = validIds.toSet();
+    final cleaned = <int>[];
+    for (final id in existingDeck) {
+      if (validSet.contains(id) && !cleaned.contains(id)) {
+        cleaned.add(id);
+      }
+      if (cleaned.length == 3) break;
+    }
+
+    var cursor = seedOffset % validIds.length;
+    var guard = 0;
+    while (cleaned.length < 3 && cleaned.length < validIds.length && guard < validIds.length * 2) {
+      final candidate = validIds[cursor % validIds.length];
+      if (!cleaned.contains(candidate)) {
+        cleaned.add(candidate);
+      }
+      cursor++;
+      guard++;
+    }
+    return cleaned;
+  }
 
   void setPlayerCount(int count, List<Beyblade> beyblades) {
     if (count != 2 && count != 3) return;
@@ -150,11 +259,105 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     ensureDefaultSelection(beyblades);
   }
 
+  void applyThreePlayerSetup(List<ThreePlayerSlotConfig> decks) {
+    if (decks.length != 3) return;
+    final normalizedDecks = <ThreePlayerSlotConfig>[
+      for (var i = 0; i < 3; i++)
+        decks[i].copyWith(
+          playerName: decks[i].playerName.trim().isNotEmpty
+              ? decks[i].playerName.trim()
+              : 'Jugador ${i + 1}',
+          activeIndex: 0,
+        ),
+    ];
+
+    state = state.copyWith(
+      playerCount: 3,
+      threePlayerDecks: normalizedDecks,
+      isThreePlayerConfigured: true,
+      beyblade1Id: normalizedDecks[0].activeBeybladeId,
+      beyblade2Id: normalizedDecks[1].activeBeybladeId,
+      beyblade3Id: normalizedDecks[2].activeBeybladeId,
+      score1: 0,
+      score2: 0,
+      score3: 0,
+      actionHistory: const <ScoreAction>[],
+      victoryDialogTriggered: false,
+    );
+  }
+
+  void setActiveDeckSlot(int playerNumber, int slotIndex) {
+    if (playerNumber < 1 || playerNumber > 3) return;
+    final idx = playerNumber - 1;
+    if (idx >= state.threePlayerDecks.length) return;
+    final currentDeck = state.threePlayerDecks[idx];
+    if (currentDeck.deckBeybladeIds.isEmpty) return;
+
+    final clampedSlot = slotIndex.clamp(0, currentDeck.deckBeybladeIds.length - 1);
+    if (currentDeck.activeIndex == clampedSlot) return;
+
+    final updatedDeck = currentDeck.copyWith(activeIndex: clampedSlot);
+    final updatedDecks = List<ThreePlayerSlotConfig>.of(state.threePlayerDecks);
+    updatedDecks[idx] = updatedDeck;
+
+    final newActiveId = updatedDeck.activeBeybladeId;
+    state = state.copyWith(
+      threePlayerDecks: updatedDecks,
+      beyblade1Id: playerNumber == 1 ? newActiveId : state.beyblade1Id,
+      beyblade2Id: playerNumber == 2 ? newActiveId : state.beyblade2Id,
+      beyblade3Id: playerNumber == 3 ? newActiveId : state.beyblade3Id,
+    );
+  }
+
   void ensureDefaultSelection(List<Beyblade> beyblades) {
     final validIds = beyblades.map((b) => b.id).whereType<int>().toList();
     if (validIds.length < 2) return;
 
     final validSet = validIds.toSet();
+
+    if (state.isThreePlayer && validIds.length >= 3) {
+      final sanitizedDecks = <ThreePlayerSlotConfig>[
+        for (var i = 0; i < 3; i++)
+          state.deckForPlayer(i + 1).copyWith(
+                deckBeybladeIds: _sanitizeDeckIds(
+                  state.deckForPlayer(i + 1).deckBeybladeIds,
+                  validIds,
+                  seedOffset: i,
+                ),
+              ),
+      ];
+
+      final id1 = sanitizedDecks[0].activeBeybladeId;
+      final id2 = sanitizedDecks[1].activeBeybladeId;
+      final id3 = sanitizedDecks[2].activeBeybladeId;
+
+      final decksUnchanged = state.threePlayerDecks.length == 3 &&
+          id1 == state.beyblade1Id &&
+          id2 == state.beyblade2Id &&
+          id3 == state.beyblade3Id &&
+          state.threePlayerDecks[0].deckBeybladeIds.length ==
+              sanitizedDecks[0].deckBeybladeIds.length &&
+          state.threePlayerDecks[1].deckBeybladeIds.length ==
+              sanitizedDecks[1].deckBeybladeIds.length &&
+          state.threePlayerDecks[2].deckBeybladeIds.length ==
+              sanitizedDecks[2].deckBeybladeIds.length;
+
+      if (decksUnchanged) return;
+
+      state = state.copyWith(
+        threePlayerDecks: sanitizedDecks,
+        beyblade1Id: id1,
+        beyblade2Id: id2,
+        beyblade3Id: id3,
+        score1: 0,
+        score2: 0,
+        score3: 0,
+        actionHistory: const <ScoreAction>[],
+        victoryDialogTriggered: false,
+      );
+      return;
+    }
+
     int? id1 = (state.beyblade1Id != null && validSet.contains(state.beyblade1Id))
         ? state.beyblade1Id
         : null;
@@ -168,15 +371,6 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     id1 ??= validIds[0];
     if (id2 == null || id2 == id1) {
       id2 = validIds.firstWhere((id) => id != id1, orElse: () => validIds[0]);
-    }
-
-    if (state.isThreePlayer && validIds.length >= 3) {
-      if (id3 == null || id3 == id1 || id3 == id2) {
-        id3 = validIds.firstWhere(
-          (id) => id != id1 && id != id2,
-          orElse: () => validIds[0],
-        );
-      }
     }
 
     if (id1 == state.beyblade1Id &&
@@ -247,9 +441,20 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
     final updatedScore3 =
         playerNumber == 3 ? state.score3 + finishType.points : state.score3;
 
+    final scoringBeyId = playerNumber == 1
+        ? state.beyblade1Id
+        : (playerNumber == 2 ? state.beyblade2Id : state.beyblade3Id);
+
     final updatedHistory = <ScoreAction>[
       ...state.actionHistory,
-      ScoreAction(playerNumber: playerNumber, finishType: finishType),
+      ScoreAction(
+        playerNumber: playerNumber,
+        finishType: finishType,
+        scoringBeybladeId: scoringBeyId,
+        p1BeybladeId: state.beyblade1Id,
+        p2BeybladeId: state.beyblade2Id,
+        p3BeybladeId: state.isThreePlayer ? state.beyblade3Id : null,
+      ),
     ];
 
     state = state.copyWith(
@@ -308,6 +513,9 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
         return ScoreAction(
           playerNumber: newPlayer,
           finishType: action.finishType,
+          scoringBeybladeId: action.scoringBeybladeId,
+          p1BeybladeId: action.p2BeybladeId,
+          p2BeybladeId: action.p1BeybladeId,
         );
       }).toList();
 
@@ -319,7 +527,7 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
         actionHistory: swappedActions,
       );
     } else {
-      // Rotación 1 -> 2 -> 3 -> 1
+      // Rotación 1 -> 2 -> 3 -> 1 incluyendo mazos y nombres de jugador
       final rotatedActions = state.actionHistory.map((action) {
         final newPlayer = action.playerNumber == 1
             ? 2
@@ -327,10 +535,19 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
         return ScoreAction(
           playerNumber: newPlayer,
           finishType: action.finishType,
+          scoringBeybladeId: action.scoringBeybladeId,
+          p1BeybladeId: action.p3BeybladeId,
+          p2BeybladeId: action.p1BeybladeId,
+          p3BeybladeId: action.p2BeybladeId,
         );
       }).toList();
 
+      final d1 = state.deckForPlayer(1);
+      final d2 = state.deckForPlayer(2);
+      final d3 = state.deckForPlayer(3);
+
       state = state.copyWith(
+        threePlayerDecks: <ThreePlayerSlotConfig>[d3, d1, d2],
         beyblade1Id: state.beyblade3Id,
         beyblade2Id: state.beyblade1Id,
         beyblade3Id: state.beyblade2Id,
@@ -394,6 +611,37 @@ class StadiumScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _showThreePlayerSetupModal({
+    required BuildContext context,
+    required WidgetRef ref,
+    required List<Beyblade> beyblades,
+    required StadiumBattleState battleState,
+  }) async {
+    if (beyblades.length < 3) return;
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return _ThreePlayerSetupModal(
+          beyblades: beyblades,
+          initialDecks: battleState.threePlayerDecks,
+          onConfirm: (configuredDecks) {
+            ref
+                .read(stadiumBattleProvider.notifier)
+                .applyThreePlayerSetup(configuredDecks);
+            Navigator.of(sheetContext).pop();
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _saveCurrentBattle({
     required BuildContext context,
     required WidgetRef ref,
@@ -409,30 +657,34 @@ class StadiumScreen extends ConsumerWidget {
     if (battleState.isThreePlayer && bey3?.id == null) return;
 
     int? resolvedWinnerId = explicitWinnerId;
-    if (resolvedWinnerId == null) {
-      if (battleState.isThreePlayer && bey3 != null) {
-        final s1 = battleState.score1;
-        final s2 = battleState.score2;
-        final s3 = battleState.score3;
-        if (s1 > s2 && s1 > s3) {
-          resolvedWinnerId = id1;
-        } else if (s2 > s1 && s2 > s3) {
-          resolvedWinnerId = id2;
-        } else if (s3 > s1 && s3 > s2) {
-          resolvedWinnerId = bey3.id;
-        }
-      } else {
-        if (battleState.score1 > battleState.score2) {
-          resolvedWinnerId = id1;
-        } else if (battleState.score2 > battleState.score1) {
-          resolvedWinnerId = id2;
-        }
+    int? winningPlayerNumber;
+    if (battleState.isThreePlayer && bey3 != null) {
+      final s1 = battleState.score1;
+      final s2 = battleState.score2;
+      final s3 = battleState.score3;
+      if (s1 > s2 && s1 > s3) {
+        winningPlayerNumber = 1;
+        resolvedWinnerId ??= id1;
+      } else if (s2 > s1 && s2 > s3) {
+        winningPlayerNumber = 2;
+        resolvedWinnerId ??= id2;
+      } else if (s3 > s1 && s3 > s2) {
+        winningPlayerNumber = 3;
+        resolvedWinnerId ??= bey3.id;
+      }
+    } else if (resolvedWinnerId == null) {
+      if (battleState.score1 > battleState.score2) {
+        winningPlayerNumber = 1;
+        resolvedWinnerId = id1;
+      } else if (battleState.score2 > battleState.score1) {
+        winningPlayerNumber = 2;
+        resolvedWinnerId = id2;
       }
     }
 
-    int countFinish(int playerNum, FinishType type) {
+    int countFinishIn(List<ScoreAction> actions, int playerNum, FinishType type) {
       var total = 0;
-      for (final action in battleState.actionHistory) {
+      for (final action in actions) {
         if (action.playerNumber == playerNum && action.finishType == type) {
           total++;
         }
@@ -440,48 +692,171 @@ class StadiumScreen extends ConsumerWidget {
       return total;
     }
 
-    final record = BattleRecord(
-      beyblade1Id: id1,
-      beyblade2Id: id2,
-      beyblade3Id: battleState.isThreePlayer ? bey3?.id : null,
-      beyblade1Name: bey1.name,
-      beyblade2Name: bey2.name,
-      beyblade3Name: battleState.isThreePlayer ? bey3?.name : null,
-      score1: battleState.score1,
-      score2: battleState.score2,
-      score3: battleState.isThreePlayer ? battleState.score3 : null,
-      winnerId: resolvedWinnerId,
-      timestamp: DateTime.now(),
-      p1Spin: countFinish(1, FinishType.spin),
-      p1Over: countFinish(1, FinishType.over),
-      p1Burst: countFinish(1, FinishType.burst),
-      p1Xtreme: countFinish(1, FinishType.xtreme),
-      p2Spin: countFinish(2, FinishType.spin),
-      p2Over: countFinish(2, FinishType.over),
-      p2Burst: countFinish(2, FinishType.burst),
-      p2Xtreme: countFinish(2, FinishType.xtreme),
-      p3Spin: countFinish(3, FinishType.spin),
-      p3Over: countFinish(3, FinishType.over),
-      p3Burst: countFinish(3, FinishType.burst),
-      p3Xtreme: countFinish(3, FinishType.xtreme),
-    );
+    final historyNotifier = ref.read(battleHistoryProvider.notifier);
+    final allBeyblades =
+        ref.read(beybladeListProvider).valueOrNull ?? const <Beyblade>[];
+    String resolveBeyName(int beyId, String fallback) {
+      return _findById(allBeyblades, beyId)?.name ?? fallback;
+    }
 
-    await ref.read(battleHistoryProvider.notifier).recordBattle(record);
+    if (battleState.isThreePlayer &&
+        bey3 != null &&
+        battleState.actionHistory.isNotEmpty) {
+      // Agrupa finishes por el trío de Beyblades activos al momento de cada acción
+      // para atribuir con precisión cada finish y combate al Beyblade exacto.
+      final groupedActions = <String, List<ScoreAction>>{};
+      final groupTrios = <String, (int, int, int)>{};
+      final id3 = bey3.id!;
+
+      for (final action in battleState.actionHistory) {
+        final a1 = action.p1BeybladeId ?? id1;
+        final a2 = action.p2BeybladeId ?? id2;
+        final a3 = action.p3BeybladeId ?? id3;
+        final key = '$a1-$a2-$a3';
+        groupTrios[key] = (a1, a2, a3);
+        groupedActions.putIfAbsent(key, () => <ScoreAction>[]).add(action);
+      }
+
+      if (groupedActions.length <= 1) {
+        final onlyKey = groupedActions.keys.first;
+        final trio = groupTrios[onlyKey]!;
+        final actions = groupedActions[onlyKey]!;
+        final finalWinnerId = winningPlayerNumber == 1
+            ? trio.$1
+            : (winningPlayerNumber == 2
+                ? trio.$2
+                : (winningPlayerNumber == 3 ? trio.$3 : resolvedWinnerId));
+
+        final record = BattleRecord(
+          beyblade1Id: trio.$1,
+          beyblade2Id: trio.$2,
+          beyblade3Id: trio.$3,
+          beyblade1Name: resolveBeyName(trio.$1, bey1.name),
+          beyblade2Name: resolveBeyName(trio.$2, bey2.name),
+          beyblade3Name: resolveBeyName(trio.$3, bey3.name),
+          score1: battleState.score1,
+          score2: battleState.score2,
+          score3: battleState.score3,
+          winnerId: finalWinnerId,
+          timestamp: DateTime.now(),
+          p1Spin: countFinishIn(actions, 1, FinishType.spin),
+          p1Over: countFinishIn(actions, 1, FinishType.over),
+          p1Burst: countFinishIn(actions, 1, FinishType.burst),
+          p1Xtreme: countFinishIn(actions, 1, FinishType.xtreme),
+          p2Spin: countFinishIn(actions, 2, FinishType.spin),
+          p2Over: countFinishIn(actions, 2, FinishType.over),
+          p2Burst: countFinishIn(actions, 2, FinishType.burst),
+          p2Xtreme: countFinishIn(actions, 2, FinishType.xtreme),
+          p3Spin: countFinishIn(actions, 3, FinishType.spin),
+          p3Over: countFinishIn(actions, 3, FinishType.over),
+          p3Burst: countFinishIn(actions, 3, FinishType.burst),
+          p3Xtreme: countFinishIn(actions, 3, FinishType.xtreme),
+        );
+        await historyNotifier.recordBattle(record);
+      } else {
+        final baseTime = DateTime.now();
+        var offsetMs = 0;
+        for (final entry in groupedActions.entries) {
+          final trio = groupTrios[entry.key]!;
+          final actions = entry.value;
+          var g1 = 0;
+          var g2 = 0;
+          var g3 = 0;
+          for (final act in actions) {
+            if (act.playerNumber == 1) g1 += act.finishType.points;
+            if (act.playerNumber == 2) g2 += act.finishType.points;
+            if (act.playerNumber == 3) g3 += act.finishType.points;
+          }
+
+          int? groupWinnerId;
+          if (g1 > g2 && g1 > g3) {
+            groupWinnerId = trio.$1;
+          } else if (g2 > g1 && g2 > g3) {
+            groupWinnerId = trio.$2;
+          } else if (g3 > g1 && g3 > g2) {
+            groupWinnerId = trio.$3;
+          }
+
+          final record = BattleRecord(
+            beyblade1Id: trio.$1,
+            beyblade2Id: trio.$2,
+            beyblade3Id: trio.$3,
+            beyblade1Name: resolveBeyName(trio.$1, bey1.name),
+            beyblade2Name: resolveBeyName(trio.$2, bey2.name),
+            beyblade3Name: resolveBeyName(trio.$3, bey3.name),
+            score1: g1,
+            score2: g2,
+            score3: g3,
+            winnerId: groupWinnerId,
+            timestamp: baseTime.add(Duration(milliseconds: offsetMs)),
+            p1Spin: countFinishIn(actions, 1, FinishType.spin),
+            p1Over: countFinishIn(actions, 1, FinishType.over),
+            p1Burst: countFinishIn(actions, 1, FinishType.burst),
+            p1Xtreme: countFinishIn(actions, 1, FinishType.xtreme),
+            p2Spin: countFinishIn(actions, 2, FinishType.spin),
+            p2Over: countFinishIn(actions, 2, FinishType.over),
+            p2Burst: countFinishIn(actions, 2, FinishType.burst),
+            p2Xtreme: countFinishIn(actions, 2, FinishType.xtreme),
+            p3Spin: countFinishIn(actions, 3, FinishType.spin),
+            p3Over: countFinishIn(actions, 3, FinishType.over),
+            p3Burst: countFinishIn(actions, 3, FinishType.burst),
+            p3Xtreme: countFinishIn(actions, 3, FinishType.xtreme),
+          );
+          await historyNotifier.recordBattle(record);
+          offsetMs += 10;
+        }
+      }
+    } else {
+      final actions = battleState.actionHistory;
+      final record = BattleRecord(
+        beyblade1Id: id1,
+        beyblade2Id: id2,
+        beyblade3Id: battleState.isThreePlayer ? bey3?.id : null,
+        beyblade1Name: bey1.name,
+        beyblade2Name: bey2.name,
+        beyblade3Name: battleState.isThreePlayer ? bey3?.name : null,
+        score1: battleState.score1,
+        score2: battleState.score2,
+        score3: battleState.isThreePlayer ? battleState.score3 : null,
+        winnerId: resolvedWinnerId,
+        timestamp: DateTime.now(),
+        p1Spin: countFinishIn(actions, 1, FinishType.spin),
+        p1Over: countFinishIn(actions, 1, FinishType.over),
+        p1Burst: countFinishIn(actions, 1, FinishType.burst),
+        p1Xtreme: countFinishIn(actions, 1, FinishType.xtreme),
+        p2Spin: countFinishIn(actions, 2, FinishType.spin),
+        p2Over: countFinishIn(actions, 2, FinishType.over),
+        p2Burst: countFinishIn(actions, 2, FinishType.burst),
+        p2Xtreme: countFinishIn(actions, 2, FinishType.xtreme),
+        p3Spin: countFinishIn(actions, 3, FinishType.spin),
+        p3Over: countFinishIn(actions, 3, FinishType.over),
+        p3Burst: countFinishIn(actions, 3, FinishType.burst),
+        p3Xtreme: countFinishIn(actions, 3, FinishType.xtreme),
+      );
+
+      await historyNotifier.recordBattle(record);
+    }
+
     ref.read(stadiumBattleProvider.notifier).resetScoreboard();
 
     if (context.mounted) {
-      final winnerName = resolvedWinnerId == id1
-          ? bey1.name
-          : (resolvedWinnerId == id2
-              ? bey2.name
-              : (resolvedWinnerId == bey3?.id ? bey3?.name : null));
+      final String? winnerLabel;
+      if (battleState.isThreePlayer && winningPlayerNumber != null) {
+        winnerLabel = battleState.playerNameFor(winningPlayerNumber);
+      } else {
+        winnerLabel = resolvedWinnerId == id1
+            ? bey1.name
+            : (resolvedWinnerId == id2
+                ? bey2.name
+                : (resolvedWinnerId == bey3?.id ? bey3?.name : null));
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: AppTheme.surfaceElevated,
           behavior: SnackBarBehavior.floating,
           content: Text(
-            winnerName != null
-                ? 'Batalla guardada: victoria para $winnerName'
+            winnerLabel != null
+                ? 'Batalla guardada: victoria para $winnerLabel'
                 : 'Batalla guardada en el historial.',
             style: const TextStyle(
               color: AppTheme.textPrimary,
@@ -501,10 +876,14 @@ class StadiumScreen extends ConsumerWidget {
     Beyblade? bey3,
     required StadiumBattleState battleState,
   }) async {
+    final winnerPlayerNum = battleState.leadingWinnerPlayerNumber;
     final winnerId = battleState.leadingWinnerId;
-    final winnerBey = winnerId == bey1.id
+    final winnerBey = winnerPlayerNum == 1
         ? bey1
-        : (winnerId == bey2.id ? bey2 : (bey3 ?? bey1));
+        : (winnerPlayerNum == 2 ? bey2 : (bey3 ?? bey1));
+    final winnerDisplayTitle = battleState.isThreePlayer && winnerPlayerNum != null
+        ? '${battleState.playerNameFor(winnerPlayerNum)} (${winnerBey.name})'
+        : winnerBey.name;
     final winnerColor = AppTheme.accentForBeyblade(winnerBey);
     final bey1Color = AppTheme.accentForBeyblade(bey1);
     final bey2Color = AppTheme.accentForBeyblade(bey2);
@@ -561,7 +940,7 @@ class StadiumScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${winnerBey.name} alcanzó la meta de ${battleState.targetPoints} puntos.',
+                  '$winnerDisplayTitle alcanzó la meta de ${battleState.targetPoints} puntos.',
                   style: const TextStyle(
                     color: AppTheme.textSecondary,
                     fontSize: 14,
@@ -582,24 +961,29 @@ class StadiumScreen extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       _DialogScoreRow(
-                        name: bey1.name,
+                        name: battleState.isThreePlayer
+                            ? '${battleState.playerNameFor(1)} • ${bey1.name}'
+                            : bey1.name,
                         score: battleState.score1,
-                        isWinner: winnerId == bey1.id,
+                        isWinner: winnerPlayerNum == 1,
                         accentColor: bey1Color,
                       ),
                       const Divider(height: 14),
                       _DialogScoreRow(
-                        name: bey2.name,
+                        name: battleState.isThreePlayer
+                            ? '${battleState.playerNameFor(2)} • ${bey2.name}'
+                            : bey2.name,
                         score: battleState.score2,
-                        isWinner: winnerId == bey2.id,
+                        isWinner: winnerPlayerNum == 2,
                         accentColor: bey2Color,
                       ),
                       if (battleState.isThreePlayer && bey3 != null) ...<Widget>[
                         const Divider(height: 14),
                         _DialogScoreRow(
-                          name: bey3.name,
+                          name:
+                              '${battleState.playerNameFor(3)} • ${bey3.name}',
                           score: battleState.score3,
-                          isWinner: winnerId == bey3.id,
+                          isWinner: winnerPlayerNum == 3,
                           accentColor: bey3Color,
                         ),
                       ],
@@ -720,14 +1104,47 @@ class StadiumScreen extends ConsumerWidget {
               onChanged: (count) {
                 HapticFeedback.selectionClick();
                 final list = beybladesAsync.valueOrNull ?? const <Beyblade>[];
+                final shouldOpenSetup =
+                    count == 3 && !battleState.isThreePlayerConfigured && list.length >= 3;
                 ref
                     .read(stadiumBattleProvider.notifier)
                     .setPlayerCount(count, list);
+                if (shouldOpenSetup) {
+                  Future<void>.microtask(() {
+                    if (!context.mounted) return;
+                    _showThreePlayerSetupModal(
+                      context: context,
+                      ref: ref,
+                      beyblades: list,
+                      battleState: ref.read(stadiumBattleProvider),
+                    );
+                  });
+                }
               },
             ),
           ],
         ),
         actions: <Widget>[
+          if (battleState.isThreePlayer)
+            IconButton(
+              tooltip: 'Configurar 3J (Nombres y Mazos)',
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                final list = beybladesAsync.valueOrNull ?? const <Beyblade>[];
+                if (list.length < 3) return;
+                _showThreePlayerSetupModal(
+                  context: context,
+                  ref: ref,
+                  beyblades: list,
+                  battleState: battleState,
+                );
+              },
+              icon: const Icon(
+                Icons.tune_rounded,
+                color: AppTheme.neonOrange,
+                size: 21,
+              ),
+            ),
           IconButton(
             tooltip: battleState.isThreePlayer
                 ? 'Rotar posiciones (1 → 2 → 3)'
@@ -804,11 +1221,12 @@ class StadiumScreen extends ConsumerWidget {
 
           final needsDefaultInit = valid1 == null ||
               valid2 == null ||
-              valid1.id == valid2.id ||
+              (!battleState.isThreePlayer && valid1.id == valid2.id) ||
               (battleState.isThreePlayer &&
                   (valid3 == null ||
-                      valid3.id == valid1.id ||
-                      valid3.id == valid2.id));
+                      battleState.deckForPlayer(1).deckBeybladeIds.isEmpty ||
+                      battleState.deckForPlayer(2).deckBeybladeIds.isEmpty ||
+                      battleState.deckForPlayer(3).deckBeybladeIds.isEmpty));
 
           if (needsDefaultInit) {
             Future<void>.microtask(() {
@@ -819,18 +1237,30 @@ class StadiumScreen extends ConsumerWidget {
           }
 
           final bey1 = valid1 ?? beyblades[0];
-          final bey2 =
-              (valid2 != null && valid2.id != bey1.id) ? valid2 : beyblades[1];
+          final bey2 = valid2 != null &&
+                  (battleState.isThreePlayer || valid2.id != bey1.id)
+              ? valid2
+              : beyblades[1];
           final bey3 = battleState.isThreePlayer
-              ? ((valid3 != null &&
-                      valid3.id != bey1.id &&
-                      valid3.id != bey2.id)
-                  ? valid3
-                  : beyblades.firstWhere(
-                      (b) => b.id != bey1.id && b.id != bey2.id,
-                      orElse: () => beyblades.last,
-                    ))
+              ? (valid3 ??
+                  beyblades.firstWhere(
+                    (b) => b.id != bey1.id && b.id != bey2.id,
+                    orElse: () => beyblades.last,
+                  ))
               : null;
+
+          List<Beyblade> resolveDeckBeyblades(int playerNumber, Beyblade fallbackActive) {
+            final config = battleState.deckForPlayer(playerNumber);
+            final resolved = <Beyblade>[];
+            for (final id in config.deckBeybladeIds) {
+              final found = _findById(beyblades, id);
+              if (found != null) resolved.add(found);
+            }
+            if (resolved.isEmpty) {
+              resolved.add(fallbackActive);
+            }
+            return resolved;
+          }
 
           final bey1Accent = AppTheme.accentForBeyblade(bey1);
           final bey2Accent = AppTheme.accentForBeyblade(bey2);
@@ -846,7 +1276,19 @@ class StadiumScreen extends ConsumerWidget {
               battleState.score2 > 0 ||
               (battleState.isThreePlayer && battleState.score3 > 0);
 
-          String lastPlayerName(int pNum) {
+          String lastPlayerName(ScoreAction action) {
+            final pNum = action.playerNumber;
+            if (battleState.isThreePlayer) {
+              final pName = battleState.playerNameFor(pNum);
+              final scoringBey = _findById(beyblades, action.scoringBeybladeId);
+              if (scoringBey != null) {
+                final shortBlade = scoringBey.blade.trim().isNotEmpty
+                    ? scoringBey.blade.trim()
+                    : scoringBey.name;
+                return '$pName • $shortBlade';
+              }
+              return pName;
+            }
             if (pNum == 1) return bey1.name;
             if (pNum == 2) return bey2.name;
             return bey3?.name ?? 'Blader 3';
@@ -992,33 +1434,25 @@ class StadiumScreen extends ConsumerWidget {
                           ),
                         ),
                       ] else if (bey3 != null) ...<Widget>[
-                        // Modo 3 Jugadores: 3 paneles horizontales apilados sin overflow
+                        // Modo 3 Jugadores (Deck 3v3v3): 3 columnas limpias con micro-avatares
                         Expanded(
-                          child: Column(
+                          child: Row(
                             children: <Widget>[
                               Expanded(
-                                child: _ThreePlayerHorizontalPanel(
-                                  playerNumber: 1,
-                                  beyblade: bey1,
+                                child: _ThreePlayerDeckColumn(
+                                  playerName: battleState.playerNameFor(1),
+                                  deckBeyblades: resolveDeckBeyblades(1, bey1),
+                                  activeIndex: battleState.deckForPlayer(1).activeIndex,
+                                  activeBeyblade: bey1,
                                   score: battleState.score1,
                                   targetPoints: battleState.targetPoints,
                                   panelAccent: bey1Accent,
-                                  onTapSelectBey: () =>
-                                      _openBitBeastPickerModal(
-                                    context: context,
-                                    playerNumber: 1,
-                                    beyblades: beyblades,
-                                    selectedId: bey1.id,
-                                    excludedIds: <int>{
-                                      if (bey2.id != null) bey2.id!,
-                                      if (bey3.id != null) bey3.id!,
-                                    },
-                                    onSelected: (id) {
-                                      ref
-                                          .read(stadiumBattleProvider.notifier)
-                                          .selectBeybladeForPlayer(1, id);
-                                    },
-                                  ),
+                                  onSelectDeckSlot: (slotIndex) {
+                                    HapticFeedback.selectionClick();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .setActiveDeckSlot(1, slotIndex);
+                                  },
                                   onScoreFinish: (finishType) {
                                     HapticFeedback.mediumImpact();
                                     ref
@@ -1027,30 +1461,22 @@ class StadiumScreen extends ConsumerWidget {
                                   },
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(width: 6),
                               Expanded(
-                                child: _ThreePlayerHorizontalPanel(
-                                  playerNumber: 2,
-                                  beyblade: bey2,
+                                child: _ThreePlayerDeckColumn(
+                                  playerName: battleState.playerNameFor(2),
+                                  deckBeyblades: resolveDeckBeyblades(2, bey2),
+                                  activeIndex: battleState.deckForPlayer(2).activeIndex,
+                                  activeBeyblade: bey2,
                                   score: battleState.score2,
                                   targetPoints: battleState.targetPoints,
                                   panelAccent: bey2Accent,
-                                  onTapSelectBey: () =>
-                                      _openBitBeastPickerModal(
-                                    context: context,
-                                    playerNumber: 2,
-                                    beyblades: beyblades,
-                                    selectedId: bey2.id,
-                                    excludedIds: <int>{
-                                      if (bey1.id != null) bey1.id!,
-                                      if (bey3.id != null) bey3.id!,
-                                    },
-                                    onSelected: (id) {
-                                      ref
-                                          .read(stadiumBattleProvider.notifier)
-                                          .selectBeybladeForPlayer(2, id);
-                                    },
-                                  ),
+                                  onSelectDeckSlot: (slotIndex) {
+                                    HapticFeedback.selectionClick();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .setActiveDeckSlot(2, slotIndex);
+                                  },
                                   onScoreFinish: (finishType) {
                                     HapticFeedback.mediumImpact();
                                     ref
@@ -1059,30 +1485,22 @@ class StadiumScreen extends ConsumerWidget {
                                   },
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(width: 6),
                               Expanded(
-                                child: _ThreePlayerHorizontalPanel(
-                                  playerNumber: 3,
-                                  beyblade: bey3,
+                                child: _ThreePlayerDeckColumn(
+                                  playerName: battleState.playerNameFor(3),
+                                  deckBeyblades: resolveDeckBeyblades(3, bey3),
+                                  activeIndex: battleState.deckForPlayer(3).activeIndex,
+                                  activeBeyblade: bey3,
                                   score: battleState.score3,
                                   targetPoints: battleState.targetPoints,
                                   panelAccent: bey3Accent,
-                                  onTapSelectBey: () =>
-                                      _openBitBeastPickerModal(
-                                    context: context,
-                                    playerNumber: 3,
-                                    beyblades: beyblades,
-                                    selectedId: bey3.id,
-                                    excludedIds: <int>{
-                                      if (bey1.id != null) bey1.id!,
-                                      if (bey2.id != null) bey2.id!,
-                                    },
-                                    onSelected: (id) {
-                                      ref
-                                          .read(stadiumBattleProvider.notifier)
-                                          .selectBeybladeForPlayer(3, id);
-                                    },
-                                  ),
+                                  onSelectDeckSlot: (slotIndex) {
+                                    HapticFeedback.selectionClick();
+                                    ref
+                                        .read(stadiumBattleProvider.notifier)
+                                        .setActiveDeckSlot(3, slotIndex);
+                                  },
                                   onScoreFinish: (finishType) {
                                     HapticFeedback.mediumImpact();
                                     ref
@@ -1121,7 +1539,7 @@ class StadiumScreen extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      'Último: ${lastPlayerName(lastAction.playerNumber)} (${lastAction.finishType.buttonLabel})',
+                                      'Último: ${lastPlayerName(lastAction)} (${lastAction.finishType.buttonLabel})',
                                       style: const TextStyle(
                                         color: AppTheme.textSecondary,
                                         fontSize: 11,
@@ -1448,48 +1866,62 @@ class _DialogScoreRow extends StatelessWidget {
   }
 }
 
-class _ThreePlayerHorizontalPanel extends StatelessWidget {
-  final int playerNumber;
-  final Beyblade beyblade;
+class _ThreePlayerDeckColumn extends StatelessWidget {
+  final String playerName;
+  final List<Beyblade> deckBeyblades;
+  final int activeIndex;
+  final Beyblade activeBeyblade;
   final int score;
   final int targetPoints;
   final Color panelAccent;
-  final VoidCallback onTapSelectBey;
+  final ValueChanged<int> onSelectDeckSlot;
   final ValueChanged<FinishType> onScoreFinish;
 
-  const _ThreePlayerHorizontalPanel({
-    required this.playerNumber,
-    required this.beyblade,
+  const _ThreePlayerDeckColumn({
+    required this.playerName,
+    required this.deckBeyblades,
+    required this.activeIndex,
+    required this.activeBeyblade,
     required this.score,
     required this.targetPoints,
     required this.panelAccent,
-    required this.onTapSelectBey,
+    required this.onSelectDeckSlot,
     required this.onScoreFinish,
   });
 
+  String _shortBladeName(Beyblade bey) {
+    final blade = bey.blade.trim();
+    return blade.isNotEmpty ? blade : bey.name;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final lineColor = AppTheme.colorForLine(beyblade.line);
     final progress = (score / targetPoints).clamp(0.0, 1.0);
-    final hasValidPhoto = beyblade.imagePath != null &&
-        beyblade.imagePath!.trim().isNotEmpty &&
-        File(beyblade.imagePath!).existsSync();
+    final safeActiveIdx = deckBeyblades.isEmpty
+        ? 0
+        : activeIndex.clamp(0, deckBeyblades.length - 1);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isVeryCompact = constraints.maxHeight < 128;
+        final isTightHeight = constraints.maxHeight < 420;
+        final isNarrow = constraints.maxWidth < 118;
+        final avatarSize = isNarrow ? 26.0 : 30.0;
+        final buttonMinHeight = isTightHeight ? 38.0 : 46.0;
+        final buttonVerticalPad = isTightHeight ? 6.0 : 9.0;
+        final buttonSpacing = isTightHeight ? 5.0 : 7.0;
+        final buttonFontSize = isNarrow ? 11.0 : 12.0;
 
         return Container(
           padding: EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: isVeryCompact ? 6 : 8,
+            horizontal: isNarrow ? 6 : 8,
+            vertical: isTightHeight ? 8 : 10,
           ),
           decoration: BoxDecoration(
             color: AppTheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: panelAccent.withValues(alpha: 0.75),
-              width: 1.5,
+              color: panelAccent.withValues(alpha: 0.72),
+              width: 1.4,
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
@@ -1500,212 +1932,729 @@ class _ThreePlayerHorizontalPanel extends StatelessWidget {
             ],
           ),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Encabezado del jugador: Avatar + Nombre + Cambiar + Puntaje grande
-              Expanded(
-                child: Row(
-                  children: <Widget>[
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: onTapSelectBey,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Container(
-                            width: isVeryCompact ? 38 : 44,
-                            height: isVeryCompact ? 38 : 44,
-                            decoration: BoxDecoration(
-                              color: panelAccent.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(11),
-                              border: Border.all(
-                                color: panelAccent,
-                                width: 1.6,
-                              ),
+              // 1. Nombre del Jugador
+              Text(
+                playerName,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: panelAccent,
+                  fontSize: isNarrow ? 11.5 : 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              SizedBox(height: isTightHeight ? 5 : 7),
+              // 2. Selector de mazo compacto: 3 micro-avatares circulares
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: List<Widget>.generate(deckBeyblades.length, (i) {
+                  final bey = deckBeyblades[i];
+                  final isActive = i == safeActiveIdx;
+                  final beyColor = AppTheme.accentForBeyblade(bey);
+                  final hasPhoto = bey.imagePath != null &&
+                      bey.imagePath!.trim().isNotEmpty &&
+                      File(bey.imagePath!).existsSync();
+
+                  return Tooltip(
+                    message: bey.name,
+                    child: GestureDetector(
+                      onTap: () => onSelectDeckSlot(i),
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 160),
+                        opacity: isActive ? 1.0 : 0.45,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: avatarSize,
+                          height: avatarSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: beyColor.withValues(
+                              alpha: isActive ? 0.22 : 0.12,
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: hasValidPhoto
-                                ? Image.file(
-                                    File(beyblade.imagePath!),
-                                    fit: BoxFit.cover,
-                                  )
-                                : Center(
-                                    child: AppTheme.buildTypeIcon(
-                                      beyblade.type,
-                                      size: isVeryCompact ? 20 : 22,
+                            border: Border.all(
+                              color: isActive
+                                  ? panelAccent
+                                  : AppTheme.borderSubtle,
+                              width: isActive ? 2.1 : 1.1,
+                            ),
+                            boxShadow: isActive
+                                ? <BoxShadow>[
+                                    BoxShadow(
+                                      color:
+                                          panelAccent.withValues(alpha: 0.45),
+                                      blurRadius: 8,
                                     ),
-                                  ),
+                                  ]
+                                : null,
                           ),
-                          const SizedBox(width: 8),
-                        ],
+                          clipBehavior: Clip.antiAlias,
+                          child: hasPhoto
+                              ? Image.file(
+                                  File(bey.imagePath!),
+                                  fit: BoxFit.cover,
+                                )
+                              : Center(
+                                  child: AppTheme.buildTypeIcon(
+                                    bey.type,
+                                    size: isNarrow ? 14 : 16,
+                                    color: beyColor,
+                                  ),
+                                ),
+                        ),
                       ),
                     ),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: onTapSelectBey,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Text(
-                                  'BLADER $playerNumber',
-                                  style: TextStyle(
-                                    color: panelAccent,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                AppTheme.buildSpinBadge(beyblade.spinDirection),
-                                const SizedBox(width: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: lineColor.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                      color: lineColor.withValues(alpha: 0.5),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    beyblade.line.code,
-                                    style: TextStyle(
-                                      color: lineColor,
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.swap_horiz_rounded,
-                                  size: 13,
-                                  color: panelAccent,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: <Widget>[
-                                AppTheme.buildTypeIcon(
-                                  beyblade.type,
-                                  size: 13,
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    beyblade.name,
-                                    style: TextStyle(
-                                      color: AppTheme.textPrimary,
-                                      fontSize: isVeryCompact ? 13 : 14.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                value: progress,
-                                minHeight: 3.5,
-                                backgroundColor: AppTheme.background,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(panelAccent),
-                              ),
+                  );
+                }),
+              ),
+              SizedBox(height: isTightHeight ? 5 : 7),
+              // 3. Nombre corto del Blade activo
+              AutoScrollMarqueeText(
+                text: _shortBladeName(activeBeyblade),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: isNarrow ? 11.5 : 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              // 4. Barra de progreso
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 3.5,
+                  backgroundColor: AppTheme.background,
+                  valueColor: AlwaysStoppedAnimation<Color>(panelAccent),
+                ),
+              ),
+              // 5. Marcador grande
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        '$score',
+                        style: TextStyle(
+                          color: panelAccent,
+                          fontSize: isTightHeight ? 44 : 54,
+                          fontWeight: FontWeight.w900,
+                          height: 1.0,
+                          shadows: <Shadow>[
+                            Shadow(
+                              color: panelAccent.withValues(alpha: 0.42),
+                              blurRadius: 16,
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 52),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.background,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: panelAccent.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '$score',
-                          style: TextStyle(
-                            color: panelAccent,
-                            fontSize: isVeryCompact ? 26 : 32,
-                            fontWeight: FontWeight.w900,
-                            height: 1.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              SizedBox(height: isVeryCompact ? 4 : 6),
-              // Fila de los 4 botones de victoria oficiales: +1 Spin, +2 Over, +2 Burst, +3 Xtreme
+              // 6. Botones de puntos (+1 Spin, +2 Over, +2 Burst, +3 Xtreme)
+              _FinishActionButton(
+                label: FinishType.spin.buttonLabel,
+                accentColor: AppTheme.emeraldGreen,
+                minHeight: buttonMinHeight,
+                verticalPadding: buttonVerticalPad,
+                fontSize: buttonFontSize,
+                onPressed: () => onScoreFinish(FinishType.spin),
+              ),
+              SizedBox(height: buttonSpacing),
+              _FinishActionButton(
+                label: FinishType.over.buttonLabel,
+                accentColor: AppTheme.electricBlue,
+                minHeight: buttonMinHeight,
+                verticalPadding: buttonVerticalPad,
+                fontSize: buttonFontSize,
+                onPressed: () => onScoreFinish(FinishType.over),
+              ),
+              SizedBox(height: buttonSpacing),
+              _FinishActionButton(
+                label: FinishType.burst.buttonLabel,
+                accentColor: AppTheme.goldAccent,
+                minHeight: buttonMinHeight,
+                verticalPadding: buttonVerticalPad,
+                fontSize: buttonFontSize,
+                onPressed: () => onScoreFinish(FinishType.burst),
+              ),
+              SizedBox(height: buttonSpacing),
+              _FinishActionButton(
+                label: FinishType.xtreme.buttonLabel,
+                accentColor: AppTheme.neonOrange,
+                minHeight: buttonMinHeight,
+                verticalPadding: buttonVerticalPad,
+                fontSize: buttonFontSize,
+                onPressed: () => onScoreFinish(FinishType.xtreme),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ThreePlayerSetupDraftNotifier
+    extends AutoDisposeNotifier<List<ThreePlayerSlotConfig>> {
+  @override
+  List<ThreePlayerSlotConfig> build() =>
+      StadiumBattleState.defaultThreePlayerDecks;
+
+  void initialize(
+    List<ThreePlayerSlotConfig> initialDecks,
+    List<Beyblade> allBeyblades,
+  ) {
+    final validIds = allBeyblades.map((b) => b.id).whereType<int>().toList();
+    if (validIds.isEmpty) return;
+
+    final result = <ThreePlayerSlotConfig>[];
+    for (var p = 0; p < 3; p++) {
+      final base = p < initialDecks.length
+          ? initialDecks[p]
+          : ThreePlayerSlotConfig(playerName: 'Jugador ${p + 1}');
+      final cleaned = <int>[];
+      for (final id in base.deckBeybladeIds) {
+        if (validIds.contains(id) && !cleaned.contains(id)) {
+          cleaned.add(id);
+        }
+        if (cleaned.length == 3) break;
+      }
+      var offset = p;
+      var guard = 0;
+      while (cleaned.length < 3 &&
+          cleaned.length < validIds.length &&
+          guard < validIds.length * 2) {
+        final candidate = validIds[offset % validIds.length];
+        if (!cleaned.contains(candidate)) {
+          cleaned.add(candidate);
+        }
+        offset++;
+        guard++;
+      }
+      result.add(
+        base.copyWith(
+          deckBeybladeIds: cleaned,
+          activeIndex: 0,
+        ),
+      );
+    }
+    state = result;
+  }
+
+  void setSlotBeyblade(int playerIdx, int slotIdx, int beybladeId) {
+    if (playerIdx < 0 || playerIdx >= state.length) return;
+    final current = state[playerIdx];
+    final updatedDeck = List<int>.of(current.deckBeybladeIds);
+    while (updatedDeck.length <= slotIdx) {
+      updatedDeck.add(beybladeId);
+    }
+    // Evita repetir el mismo Beyblade dentro del mazo de un mismo jugador intercambiando si ya estaba
+    final existingIdx = updatedDeck.indexOf(beybladeId);
+    if (existingIdx != -1 && existingIdx != slotIdx) {
+      updatedDeck[existingIdx] = updatedDeck[slotIdx];
+    }
+    updatedDeck[slotIdx] = beybladeId;
+
+    final nextState = List<ThreePlayerSlotConfig>.of(state);
+    nextState[playerIdx] = current.copyWith(deckBeybladeIds: updatedDeck);
+    state = nextState;
+  }
+
+  void randomizePlayerDeck(int playerIdx, List<Beyblade> allBeyblades) {
+    if (playerIdx < 0 || playerIdx >= state.length) return;
+    final validIds = allBeyblades.map((b) => b.id).whereType<int>().toList();
+    if (validIds.isEmpty) return;
+
+    final random = Random();
+    final pool = List<int>.of(validIds)..shuffle(random);
+    final chosen = pool.take(3).toList();
+
+    final nextState = List<ThreePlayerSlotConfig>.of(state);
+    nextState[playerIdx] = state[playerIdx].copyWith(deckBeybladeIds: chosen);
+    state = nextState;
+  }
+
+  void randomizeAllDecks(List<Beyblade> allBeyblades) {
+    final validIds = allBeyblades.map((b) => b.id).whereType<int>().toList();
+    if (validIds.isEmpty) return;
+
+    final random = Random();
+    final nextState = List<ThreePlayerSlotConfig>.of(state);
+
+    if (validIds.length >= 9) {
+      // Si hay 9 o más Beyblades en el Garaje, reparte 9 distintos entre los 3 jugadores
+      final pool = List<int>.of(validIds)..shuffle(random);
+      for (var p = 0; p < 3; p++) {
+        nextState[p] = state[p].copyWith(
+          deckBeybladeIds: pool.sublist(p * 3, p * 3 + 3),
+        );
+      }
+    } else {
+      for (var p = 0; p < 3; p++) {
+        final pool = List<int>.of(validIds)..shuffle(random);
+        nextState[p] = state[p].copyWith(
+          deckBeybladeIds: pool.take(3).toList(),
+        );
+      }
+    }
+    state = nextState;
+  }
+}
+
+final _threePlayerSetupDraftProvider = NotifierProvider.autoDispose<
+    _ThreePlayerSetupDraftNotifier, List<ThreePlayerSlotConfig>>(
+  _ThreePlayerSetupDraftNotifier.new,
+);
+
+class _ThreePlayerSetupModal extends ConsumerStatefulWidget {
+  final List<Beyblade> beyblades;
+  final List<ThreePlayerSlotConfig> initialDecks;
+  final ValueChanged<List<ThreePlayerSlotConfig>> onConfirm;
+
+  const _ThreePlayerSetupModal({
+    required this.beyblades,
+    required this.initialDecks,
+    required this.onConfirm,
+  });
+
+  @override
+  ConsumerState<_ThreePlayerSetupModal> createState() =>
+      _ThreePlayerSetupModalState();
+}
+
+class _ThreePlayerSetupModalState
+    extends ConsumerState<_ThreePlayerSetupModal> {
+  late final List<TextEditingController> _nameControllers;
+
+  static const List<Color> _playerColors = <Color>[
+    AppTheme.electricBlue,
+    AppTheme.neonOrange,
+    AppTheme.emeraldGreen,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _nameControllers = List<TextEditingController>.generate(3, (i) {
+      final initialName = i < widget.initialDecks.length &&
+              widget.initialDecks[i].playerName.trim().isNotEmpty
+          ? widget.initialDecks[i].playerName.trim()
+          : 'Jugador ${i + 1}';
+      return TextEditingController(text: initialName);
+    });
+
+    Future<void>.microtask(() {
+      if (!mounted) return;
+      ref
+          .read(_threePlayerSetupDraftProvider.notifier)
+          .initialize(widget.initialDecks, widget.beyblades);
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _nameControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Beyblade? _findBey(int? id) {
+    if (id == null) return null;
+    for (final bey in widget.beyblades) {
+      if (bey.id == id) return bey;
+    }
+    return null;
+  }
+
+  Future<void> _pickSlotBeyblade({
+    required int playerIdx,
+    required int slotIdx,
+    required List<int> currentDeck,
+  }) async {
+    HapticFeedback.selectionClick();
+    final selectedId = slotIdx < currentDeck.length ? currentDeck[slotIdx] : null;
+    final excludedIds = <int>{
+      for (var i = 0; i < currentDeck.length; i++)
+        if (i != slotIdx) currentDeck[i],
+    };
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.surface,
+      builder: (pickerContext) {
+        return _BitBeastPickerModal(
+          playerNumber: playerIdx + 1,
+          beyblades: widget.beyblades,
+          selectedId: selectedId,
+          excludedIds: excludedIds,
+          onSelected: (chosenId) {
+            ref
+                .read(_threePlayerSetupDraftProvider.notifier)
+                .setSlotBeyblade(playerIdx, slotIdx, chosenId);
+            Navigator.of(pickerContext).pop();
+          },
+        );
+      },
+    );
+  }
+
+  void _confirmAndStart() {
+    final currentDraft = ref.read(_threePlayerSetupDraftProvider);
+    final configured = <ThreePlayerSlotConfig>[
+      for (var i = 0; i < 3; i++)
+        currentDraft[i].copyWith(
+          playerName: _nameControllers[i].text.trim().isNotEmpty
+              ? _nameControllers[i].text.trim()
+              : 'Jugador ${i + 1}',
+          activeIndex: 0,
+        ),
+    ];
+    HapticFeedback.heavyImpact();
+    widget.onConfirm(configured);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draftDecks = ref.watch(_threePlayerSetupDraftProvider);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.88,
+      minChildSize: 0.58,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 16),
+          child: Column(
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: <Widget>[
-                  Expanded(
-                    child: _FinishActionButton(
-                      label: FinishType.spin.buttonLabel,
-                      accentColor: AppTheme.emeraldGreen,
-                      minHeight: isVeryCompact ? 44 : 52,
-                      verticalPadding: isVeryCompact ? 8 : 11,
-                      fontSize: isVeryCompact ? 11.5 : 12.5,
-                      onPressed: () => onScoreFinish(FinishType.spin),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Configurar Batalla 3J',
+                          style: TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Deck 3v3v3 • Asigna nombre y 3 Beyblades por jugador',
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: _FinishActionButton(
-                      label: FinishType.over.buttonLabel,
-                      accentColor: AppTheme.electricBlue,
-                      minHeight: isVeryCompact ? 44 : 52,
-                      verticalPadding: isVeryCompact ? 8 : 11,
-                      fontSize: isVeryCompact ? 11.5 : 12.5,
-                      onPressed: () => onScoreFinish(FinishType.over),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.electricBlue,
+                      side: BorderSide(
+                        color: AppTheme.electricBlue.withValues(alpha: 0.5),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      ref
+                          .read(_threePlayerSetupDraftProvider.notifier)
+                          .randomizeAllDecks(widget.beyblades);
+                    },
+                    icon: const Icon(Icons.shuffle_rounded, size: 15),
+                    label: const Text(
+                      'Aleatorio',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: _FinishActionButton(
-                      label: FinishType.burst.buttonLabel,
-                      accentColor: AppTheme.goldAccent,
-                      minHeight: isVeryCompact ? 44 : 52,
-                      verticalPadding: isVeryCompact ? 8 : 11,
-                      fontSize: isVeryCompact ? 11.5 : 12.5,
-                      onPressed: () => onScoreFinish(FinishType.burst),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppTheme.textSecondary,
                     ),
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: _FinishActionButton(
-                      label: FinishType.xtreme.buttonLabel,
-                      accentColor: AppTheme.neonOrange,
-                      minHeight: isVeryCompact ? 44 : 52,
-                      verticalPadding: isVeryCompact ? 8 : 11,
-                      fontSize: isVeryCompact ? 11.5 : 12.5,
-                      onPressed: () => onScoreFinish(FinishType.xtreme),
-                    ),
+                    tooltip: 'Cerrar',
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: Column(
+                    children: List<Widget>.generate(3, (pIdx) {
+                      final playerColor = _playerColors[pIdx];
+                      final deckIds = pIdx < draftDecks.length
+                          ? draftDecks[pIdx].deckBeybladeIds
+                          : const <int>[];
+
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: pIdx < 2 ? 12 : 4),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.background,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: playerColor.withValues(alpha: 0.55),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          playerColor.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      'J${pIdx + 1}',
+                                      style: TextStyle(
+                                        color: playerColor,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _nameControllers[pIdx],
+                                      textCapitalization:
+                                          TextCapitalization.words,
+                                      style: const TextStyle(
+                                        color: AppTheme.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
+                                        hintText: 'Jugador ${pIdx + 1}',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  IconButton(
+                                    tooltip:
+                                        'Llenar mazo aleatorio para J${pIdx + 1}',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () {
+                                      HapticFeedback.selectionClick();
+                                      ref
+                                          .read(_threePlayerSetupDraftProvider
+                                              .notifier)
+                                          .randomizePlayerDeck(
+                                            pIdx,
+                                            widget.beyblades,
+                                          );
+                                    },
+                                    icon: Icon(
+                                      Icons.shuffle_rounded,
+                                      size: 18,
+                                      color: playerColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: List<Widget>.generate(3, (slotIdx) {
+                                  final beyId = slotIdx < deckIds.length
+                                      ? deckIds[slotIdx]
+                                      : null;
+                                  final bey = _findBey(beyId);
+                                  final beyColor = bey != null
+                                      ? AppTheme.accentForBeyblade(bey)
+                                      : AppTheme.borderSubtle;
+                                  final hasPhoto = bey != null &&
+                                      bey.imagePath != null &&
+                                      bey.imagePath!.trim().isNotEmpty &&
+                                      File(bey.imagePath!).existsSync();
+                                  final shortBlade = bey == null
+                                      ? 'Elegir'
+                                      : (bey.blade.trim().isNotEmpty
+                                          ? bey.blade.trim()
+                                          : bey.name);
+
+                                  return Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        right: slotIdx < 2 ? 8 : 0,
+                                      ),
+                                      child: Material(
+                                        color: AppTheme.surface,
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          onTap: () => _pickSlotBeyblade(
+                                            playerIdx: pIdx,
+                                            slotIdx: slotIdx,
+                                            currentDeck: deckIds,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: beyColor.withValues(
+                                                  alpha: 0.6,
+                                                ),
+                                              ),
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: <Widget>[
+                                                Container(
+                                                  width: 38,
+                                                  height: 38,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: beyColor.withValues(
+                                                      alpha: 0.16,
+                                                    ),
+                                                    border: Border.all(
+                                                      color: beyColor,
+                                                      width: 1.5,
+                                                    ),
+                                                  ),
+                                                  clipBehavior: Clip.antiAlias,
+                                                  child: hasPhoto
+                                                      ? Image.file(
+                                                          File(bey.imagePath!),
+                                                          fit: BoxFit.cover,
+                                                        )
+                                                      : Center(
+                                                          child: bey != null
+                                                              ? AppTheme
+                                                                  .buildTypeIcon(
+                                                                  bey.type,
+                                                                  size: 19,
+                                                                  color:
+                                                                      beyColor,
+                                                                )
+                                                              : const Icon(
+                                                                  Icons
+                                                                      .add_rounded,
+                                                                  size: 18,
+                                                                  color: AppTheme
+                                                                      .textMuted,
+                                                                ),
+                                                        ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  shortBlade,
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: AppTheme.textPrimary,
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'Slot ${slotIdx + 1}',
+                                                  style: const TextStyle(
+                                                    color: AppTheme.textMuted,
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.electricBlue,
+                    foregroundColor: const Color(0xFF04131A),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _confirmAndStart,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                  label: const Text(
+                    'Iniciar Batalla 3J',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
