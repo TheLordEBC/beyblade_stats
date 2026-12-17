@@ -329,6 +329,11 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
     final searchQuery = ref.watch(beybladeSearchQueryProvider);
     final selectedType = ref.watch(beybladeTypeFilterProvider);
     final filteredAsync = ref.watch(filteredBeybladesProvider);
+    final allBeyblades =
+        ref.watch(beybladeListProvider).valueOrNull ?? const <Beyblade>[];
+    final totalCount = allBeyblades.length;
+    int countByType(BeybladeType type) =>
+        allBeyblades.where((b) => b.type == type).length;
 
     if (_searchController.text != searchQuery) {
       _searchController.value = TextEditingValue(
@@ -492,7 +497,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                 child: Row(
                   children: <Widget>[
                     _TypeFilterChip(
-                      label: 'Todos',
+                      label: 'Todos ($totalCount)',
                       isSelected: selectedType == null,
                       accentColor: AppTheme.electricBlue,
                       onSelected: () {
@@ -503,7 +508,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                     const SizedBox(width: 8),
                     for (final type in BeybladeType.values) ...<Widget>[
                       _TypeFilterChip(
-                        label: type.displayName,
+                        label: '${type.displayName} (${countByType(type)})',
                         beybladeType: type,
                         isSelected: selectedType == type,
                         accentColor: AppTheme.colorForType(type),
