@@ -782,7 +782,7 @@ class _OlympicPodiumSection extends StatelessWidget {
                   borderThickness: 2.0,
                   minHeight: 194,
                   topPadding: 11,
-                  imageMaxSize: 68,
+                  imageMaxSize: 76,
                   primaryMetric: _primaryMetricText(second),
                   secondaryMetric: _secondaryMetricText(second),
                   metricAccent: category.accentColor,
@@ -802,7 +802,7 @@ class _OlympicPodiumSection extends StatelessWidget {
                   borderThickness: 2.5,
                   minHeight: 222,
                   topPadding: 14,
-                  imageMaxSize: 86,
+                  imageMaxSize: 94,
                   isChampion: true,
                   primaryMetric: _primaryMetricText(first),
                   secondaryMetric: _secondaryMetricText(first),
@@ -823,7 +823,7 @@ class _OlympicPodiumSection extends StatelessWidget {
                   borderThickness: 2.0,
                   minHeight: 180,
                   topPadding: 10,
-                  imageMaxSize: 62,
+                  imageMaxSize: 70,
                   primaryMetric: _primaryMetricText(third),
                   secondaryMetric: _secondaryMetricText(third),
                   metricAccent: category.accentColor,
@@ -910,8 +910,8 @@ class _OlympicPodiumCard extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final avatarSize =
-                    (constraints.maxWidth * (isChampion ? 0.82 : 0.78))
-                        .clamp(48.0, imageMaxSize);
+                    (constraints.maxWidth * (isChampion ? 0.88 : 0.84))
+                        .clamp(52.0, imageMaxSize);
 
                 return Column(
                   mainAxisSize: MainAxisSize.min,
@@ -954,39 +954,45 @@ class _OlympicPodiumCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: isChampion ? 10 : 8),
-                    // 2. Centro: Imagen grande del Beyblade estilo tarjeta del Estadio
-                    Container(
+                    // 2. Centro: Imagen limpia del Beyblade sin marco ni fondo de color
+                    SizedBox(
                       width: avatarSize,
                       height: avatarSize,
-                      decoration: BoxDecoration(
-                        color: beyColor.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(
-                          isChampion ? 16 : 14,
-                        ),
-                        border: Border.all(
-                          color: beyColor,
-                          width: isChampion ? 2.2 : 1.8,
-                        ),
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: beyColor.withValues(alpha: 0.38),
-                            blurRadius: isChampion ? 12 : 8,
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: hasPhoto
-                          ? Image.file(
-                              File(beyblade.imagePath!),
-                              fit: BoxFit.cover,
-                            )
-                          : Center(
-                              child: AppTheme.buildTypeIcon(
-                                beyblade.type,
-                                size: avatarSize * 0.5,
-                                color: beyColor,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          Positioned(
+                            bottom: 2,
+                            child: Container(
+                              width: avatarSize * 0.62,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: <BoxShadow>[
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    blurRadius: 10,
+                                    spreadRadius: 1,
+                                  ),
+                                ],
                               ),
                             ),
+                          ),
+                          if (hasPhoto)
+                            Image.file(
+                              File(beyblade.imagePath!),
+                              width: avatarSize,
+                              height: avatarSize,
+                              fit: BoxFit.contain,
+                            )
+                          else
+                            AppTheme.buildTypeIcon(
+                              beyblade.type,
+                              size: avatarSize * 0.62,
+                              color: beyColor,
+                            ),
+                        ],
+                      ),
                     ),
                     SizedBox(height: isChampion ? 9 : 7),
                     // 3. Debajo de la imagen: Nombre compacto en 1 línea
