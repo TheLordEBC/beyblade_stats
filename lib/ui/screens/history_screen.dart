@@ -75,9 +75,10 @@ class HistoryScreen extends ConsumerWidget {
   Map<int, int> _computePerfectWinsMap(List<BattleRecord> battles) {
     final counts = <int, int>{};
     for (final battle in battles) {
-      final wId = battle.resolvedWinnerId;
-      if (wId != null && battle.isPerfectVictoryFor(wId)) {
-        counts[wId] = (counts[wId] ?? 0) + 1;
+      if (battle.isPerfectVictory) {
+        for (final wId in battle.winningBeybladeIds) {
+          counts[wId] = (counts[wId] ?? 0) + 1;
+        }
       }
     }
     return counts;
@@ -1424,41 +1425,38 @@ class _BattleHistoryCard extends StatelessWidget {
 
   static const Color _standardWinnerColor = Color(0xFF00E676);
   static const Color _perfectGoldColor = Color(0xFFFFD700);
+  static const Color _player1Green = Color(0xFF22C55E);
+  static const Color _player2Blue = Color(0xFF3B82F6);
+  static const Color _player3Red = Color(0xFFEF4444);
 
   @override
   Widget build(BuildContext context) {
     final formattedTime = DateFormat('HH:mm').format(battle.timestamp);
     final isThreePlayer = battle.isThreePlayer;
-    final resolvedWinner = battle.resolvedWinnerId;
+    final winPlayer = battle.winningPlayerNumber;
+    final isPerfectVictory = battle.isPerfectVictory;
 
-    final isBey1Winner = resolvedWinner == battle.beyblade1Id;
-    final isBey2Winner = resolvedWinner == battle.beyblade2Id;
-    final isBey3Winner =
-        isThreePlayer && resolvedWinner == battle.beyblade3Id;
+    final isP1Winner = winPlayer == 1;
+    final isP2Winner = winPlayer == 2;
+    final isP3Winner = isThreePlayer && winPlayer == 3;
 
-    final winnerName = isBey1Winner
-        ? battle.beyblade1Name
-        : (isBey2Winner
-            ? battle.beyblade2Name
-            : (isBey3Winner ? battle.beyblade3Name : null));
-
-    // Regla de Victoria Perfecta (Blanqueada): el ganador dejó a su(s) rival(es) en 0 puntos
-    final bool isPerfectVictory;
-    if (resolvedWinner == null) {
-      isPerfectVictory = false;
-    } else if (!isThreePlayer) {
-      isPerfectVictory = (isBey1Winner && battle.score2 == 0) ||
-          (isBey2Winner && battle.score1 == 0);
+    final String? winnerName;
+    if (winPlayer == null) {
+      winnerName = null;
+    } else if (isThreePlayer) {
+      winnerName = battle.displayPlayerName(winPlayer);
     } else {
-      final s3 = battle.score3 ?? 0;
-      isPerfectVictory =
-          (isBey1Winner && battle.score2 == 0 && s3 == 0) ||
-              (isBey2Winner && battle.score1 == 0 && s3 == 0) ||
-              (isBey3Winner && battle.score1 == 0 && battle.score2 == 0);
+      winnerName = isP1Winner ? battle.beyblade1Name : battle.beyblade2Name;
     }
 
     final winnerHighlightColor =
         isPerfectVictory ? _perfectGoldColor : _standardWinnerColor;
+
+    final String? threePlayerMetaBadge = isThreePlayer
+        ? (battle.targetScore != null
+            ? '3J • Meta ${battle.targetScore}P'
+            : '3J')
+        : null;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1479,6 +1477,7 @@ class _BattleHistoryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   const Icon(
                     Icons.schedule_rounded,
@@ -1494,80 +1493,112 @@ class _BattleHistoryCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-              ),
-              Row(
-                children: <Widget>[
-                  if (winnerName != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: winnerHighlightColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: winnerHighlightColor.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            isPerfectVictory
-                                ? Icons.workspace_premium_rounded
-                                : Icons.emoji_events_rounded,
-                            size: 12,
-                            color: winnerHighlightColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            winnerName,
-                            style: TextStyle(
-                              color: winnerHighlightColor,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.textMuted.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text(
-                        'EMPATE',
-                        style: TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  if (onDelete != null) ...<Widget>[
+                  if (threePlayerMetaBadge != null) ...<Widget>[
                     const SizedBox(width: 6),
-                    InkWell(
-                      onTap: onDelete,
-                      borderRadius: BorderRadius.circular(8),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 17,
-                          color: AppTheme.textMuted,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppTheme.borderSubtle),
+                      ),
+                      child: Text(
+                        threePlayerMetaBadge,
+                        style: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                   ],
                 ],
+              ),
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (winnerName != null)
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: winnerHighlightColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color:
+                                  winnerHighlightColor.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                isPerfectVictory
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.emoji_events_rounded,
+                                size: 12,
+                                color: winnerHighlightColor,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  winnerName,
+                                  style: TextStyle(
+                                    color: winnerHighlightColor,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.textMuted.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'EMPATE',
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    if (onDelete != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: onDelete,
+                        borderRadius: BorderRadius.circular(8),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 17,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -1579,12 +1610,12 @@ class _BattleHistoryCard extends StatelessWidget {
                   child: Text(
                     battle.beyblade1Name,
                     style: TextStyle(
-                      color: isBey1Winner
+                      color: isP1Winner
                           ? winnerHighlightColor
                           : AppTheme.textPrimary,
                       fontSize: 14,
                       fontWeight:
-                          isBey1Winner ? FontWeight.w800 : FontWeight.w600,
+                          isP1Winner ? FontWeight.w800 : FontWeight.w600,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1610,7 +1641,7 @@ class _BattleHistoryCard extends StatelessWidget {
                       Text(
                         '${battle.score1}',
                         style: TextStyle(
-                          color: isBey1Winner
+                          color: isP1Winner
                               ? winnerHighlightColor
                               : AppTheme.textPrimary,
                           fontSize: 15,
@@ -1630,7 +1661,7 @@ class _BattleHistoryCard extends StatelessWidget {
                       Text(
                         '${battle.score2}',
                         style: TextStyle(
-                          color: isBey2Winner
+                          color: isP2Winner
                               ? winnerHighlightColor
                               : AppTheme.textPrimary,
                           fontSize: 15,
@@ -1644,12 +1675,12 @@ class _BattleHistoryCard extends StatelessWidget {
                   child: Text(
                     battle.beyblade2Name,
                     style: TextStyle(
-                      color: isBey2Winner
+                      color: isP2Winner
                           ? winnerHighlightColor
                           : AppTheme.textPrimary,
                       fontSize: 14,
                       fontWeight:
-                          isBey2Winner ? FontWeight.w800 : FontWeight.w600,
+                          isP2Winner ? FontWeight.w800 : FontWeight.w600,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1660,7 +1691,7 @@ class _BattleHistoryCard extends StatelessWidget {
             )
           else
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.surface,
                 borderRadius: BorderRadius.circular(11),
@@ -1670,45 +1701,58 @@ class _BattleHistoryCard extends StatelessWidget {
                       : AppTheme.borderSubtle,
                 ),
               ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _ThreePlayerScoreCell(
-                      name: battle.beyblade1Name,
-                      score: battle.score1,
-                      isWinner: isBey1Winner,
-                      accentColor: winnerHighlightColor,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(
+                      child: _ThreePlayerScoreCell(
+                        name: battle.displayPlayerName(1),
+                        score: battle.score1,
+                        isWinner: isP1Winner,
+                        isPerfectWinner: isP1Winner && isPerfectVictory,
+                        playerColor: _player1Green,
+                        teamNames: battle.hasThreePlayerTeamData
+                            ? battle.teamNamesForPlayer(1)
+                            : const <String>[],
+                      ),
                     ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 26,
-                    color: AppTheme.borderSubtle,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                  ),
-                  Expanded(
-                    child: _ThreePlayerScoreCell(
-                      name: battle.beyblade2Name,
-                      score: battle.score2,
-                      isWinner: isBey2Winner,
-                      accentColor: winnerHighlightColor,
+                    Container(
+                      width: 1,
+                      color: AppTheme.borderSubtle,
+                      margin: const EdgeInsets.symmetric(horizontal: 6),
                     ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 26,
-                    color: AppTheme.borderSubtle,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                  ),
-                  Expanded(
-                    child: _ThreePlayerScoreCell(
-                      name: battle.beyblade3Name ?? 'BLADER 3',
-                      score: battle.score3 ?? 0,
-                      isWinner: isBey3Winner,
-                      accentColor: winnerHighlightColor,
+                    Expanded(
+                      child: _ThreePlayerScoreCell(
+                        name: battle.displayPlayerName(2),
+                        score: battle.score2,
+                        isWinner: isP2Winner,
+                        isPerfectWinner: isP2Winner && isPerfectVictory,
+                        playerColor: _player2Blue,
+                        teamNames: battle.hasThreePlayerTeamData
+                            ? battle.teamNamesForPlayer(2)
+                            : const <String>[],
+                      ),
                     ),
-                  ),
-                ],
+                    Container(
+                      width: 1,
+                      color: AppTheme.borderSubtle,
+                      margin: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    Expanded(
+                      child: _ThreePlayerScoreCell(
+                        name: battle.displayPlayerName(3),
+                        score: battle.score3 ?? 0,
+                        isWinner: isP3Winner,
+                        isPerfectWinner: isP3Winner && isPerfectVictory,
+                        playerColor: _player3Red,
+                        teamNames: battle.hasThreePlayerTeamData
+                            ? battle.teamNamesForPlayer(3)
+                            : const <String>[],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],
@@ -1721,26 +1765,35 @@ class _ThreePlayerScoreCell extends StatelessWidget {
   final String name;
   final int score;
   final bool isWinner;
-  final Color accentColor;
+  final bool isPerfectWinner;
+  final Color playerColor;
+  final List<String> teamNames;
 
   const _ThreePlayerScoreCell({
     required this.name,
     required this.score,
     required this.isWinner,
-    required this.accentColor,
+    required this.isPerfectWinner,
+    required this.playerColor,
+    this.teamNames = const <String>[],
   });
+
+  static const Color _perfectGoldColor = Color(0xFFFFD700);
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = isPerfectWinner ? _perfectGoldColor : playerColor;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         Text(
           name,
           style: TextStyle(
-            color: isWinner ? accentColor : AppTheme.textSecondary,
+            color: effectiveColor,
             fontSize: 11.5,
-            fontWeight: isWinner ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: isWinner ? FontWeight.w900 : FontWeight.w700,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -1750,11 +1803,26 @@ class _ThreePlayerScoreCell extends StatelessWidget {
         Text(
           '$score pts',
           style: TextStyle(
-            color: isWinner ? accentColor : AppTheme.textPrimary,
+            color: isWinner ? effectiveColor : AppTheme.textPrimary,
             fontSize: 14,
             fontWeight: FontWeight.w900,
           ),
         ),
+        if (teamNames.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 3),
+          Text(
+            teamNames.join(' • '),
+            style: const TextStyle(
+              color: AppTheme.textMuted,
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }

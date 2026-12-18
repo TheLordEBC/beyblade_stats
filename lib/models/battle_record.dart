@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class PlayerFinishBreakdown {
   final int spinCount;
   final int overCount;
@@ -21,6 +23,42 @@ class PlayerFinishBreakdown {
       xtremeCount: xtremeCount + other.xtremeCount,
     );
   }
+
+  Map<String, Object?> toShortJson() => <String, Object?>{
+        's': spinCount,
+        'o': overCount,
+        'b': burstCount,
+        'x': xtremeCount,
+      };
+
+  factory PlayerFinishBreakdown.fromShortJson(Map<String, Object?> map) {
+    int readInt(Object? raw) {
+      if (raw is int) return raw;
+      if (raw is num) return raw.toInt();
+      if (raw is String) return int.tryParse(raw) ?? 0;
+      return 0;
+    }
+
+    return PlayerFinishBreakdown(
+      spinCount: readInt(map['s']),
+      overCount: readInt(map['o']),
+      burstCount: readInt(map['b']),
+      xtremeCount: readInt(map['x']),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is PlayerFinishBreakdown &&
+        other.spinCount == spinCount &&
+        other.overCount == overCount &&
+        other.burstCount == burstCount &&
+        other.xtremeCount == xtremeCount;
+  }
+
+  @override
+  int get hashCode => Object.hash(spinCount, overCount, burstCount, xtremeCount);
 }
 
 class BattleRecord {
@@ -53,6 +91,19 @@ class BattleRecord {
   final int p3Burst;
   final int p3Xtreme;
 
+  // Metadatos opcionales de partidas 3J por equipos (retrocompatibles)
+  final int? targetScore;
+  final String? player1Name;
+  final String? player2Name;
+  final String? player3Name;
+  final List<int> team1BeybladeIds;
+  final List<int> team2BeybladeIds;
+  final List<int> team3BeybladeIds;
+  final List<String> team1BeybladeNames;
+  final List<String> team2BeybladeNames;
+  final List<String> team3BeybladeNames;
+  final Map<int, PlayerFinishBreakdown> beybladeFinishes;
+
   const BattleRecord({
     this.id,
     required this.beyblade1Id,
@@ -78,6 +129,17 @@ class BattleRecord {
     this.p3Over = 0,
     this.p3Burst = 0,
     this.p3Xtreme = 0,
+    this.targetScore,
+    this.player1Name,
+    this.player2Name,
+    this.player3Name,
+    this.team1BeybladeIds = const <int>[],
+    this.team2BeybladeIds = const <int>[],
+    this.team3BeybladeIds = const <int>[],
+    this.team1BeybladeNames = const <String>[],
+    this.team2BeybladeNames = const <String>[],
+    this.team3BeybladeNames = const <String>[],
+    this.beybladeFinishes = const <int, PlayerFinishBreakdown>{},
   });
 
   bool get isThreePlayer =>
@@ -85,86 +147,197 @@ class BattleRecord {
       beyblade3Name != null &&
       beyblade3Name!.trim().isNotEmpty;
 
+  bool get hasThreePlayerTeamData =>
+      isThreePlayer &&
+      (team1BeybladeIds.isNotEmpty ||
+          team2BeybladeIds.isNotEmpty ||
+          team3BeybladeIds.isNotEmpty);
+
+  List<int> teamIdsForPlayer(int playerNumber) {
+    if (playerNumber == 1) {
+      return team1BeybladeIds.isNotEmpty
+          ? team1BeybladeIds
+          : <int>[beyblade1Id];
+    }
+    if (playerNumber == 2) {
+      return team2BeybladeIds.isNotEmpty
+          ? team2BeybladeIds
+          : <int>[beyblade2Id];
+    }
+    if (playerNumber == 3 && isThreePlayer) {
+      return team3BeybladeIds.isNotEmpty
+          ? team3BeybladeIds
+          : (beyblade3Id != null ? <int>[beyblade3Id!] : const <int>[]);
+    }
+    return const <int>[];
+  }
+
+  List<String> teamNamesForPlayer(int playerNumber) {
+    if (playerNumber == 1) {
+      return team1BeybladeNames.isNotEmpty
+          ? team1BeybladeNames
+          : <String>[beyblade1Name];
+    }
+    if (playerNumber == 2) {
+      return team2BeybladeNames.isNotEmpty
+          ? team2BeybladeNames
+          : <String>[beyblade2Name];
+    }
+    if (playerNumber == 3 && isThreePlayer) {
+      return team3BeybladeNames.isNotEmpty
+          ? team3BeybladeNames
+          : (beyblade3Name != null ? <String>[beyblade3Name!] : const <String>[]);
+    }
+    return const <String>[];
+  }
+
+  String displayPlayerName(int playerNumber) {
+    if (playerNumber == 1) {
+      final p = player1Name?.trim();
+      return (p != null && p.isNotEmpty) ? p : beyblade1Name;
+    }
+    if (playerNumber == 2) {
+      final p = player2Name?.trim();
+      return (p != null && p.isNotEmpty) ? p : beyblade2Name;
+    }
+    final p = player3Name?.trim();
+    return (p != null && p.isNotEmpty) ? p : (beyblade3Name ?? 'Jugador 3');
+  }
+
+  Set<int> get allParticipantBeybladeIds {
+    final ids = <int>{
+      ...teamIdsForPlayer(1),
+      ...teamIdsForPlayer(2),
+      if (isThreePlayer) ...teamIdsForPlayer(3),
+    };
+    return ids;
+  }
+
   bool involvesBeyblade(int beybladeId) {
-    return beyblade1Id == beybladeId ||
-        beyblade2Id == beybladeId ||
-        (isThreePlayer && beyblade3Id == beybladeId);
+    return allParticipantBeybladeIds.contains(beybladeId);
   }
 
   bool involvesBoth(int firstId, int secondId) {
     return involvesBeyblade(firstId) && involvesBeyblade(secondId);
   }
 
+  Map<int, PlayerFinishBreakdown> get resolvedBeybladeFinishes {
+    if (beybladeFinishes.isNotEmpty) return beybladeFinishes;
+
+    final map = <int, PlayerFinishBreakdown>{};
+    void addFor(int id, int s, int o, int b, int x) {
+      final delta = PlayerFinishBreakdown(
+        spinCount: s,
+        overCount: o,
+        burstCount: b,
+        xtremeCount: x,
+      );
+      if (delta.totalFinishes == 0) return;
+      map[id] = (map[id] ?? const PlayerFinishBreakdown()) + delta;
+    }
+
+    addFor(beyblade1Id, p1Spin, p1Over, p1Burst, p1Xtreme);
+    addFor(beyblade2Id, p2Spin, p2Over, p2Burst, p2Xtreme);
+    if (isThreePlayer && beyblade3Id != null) {
+      addFor(beyblade3Id!, p3Spin, p3Over, p3Burst, p3Xtreme);
+    }
+    return map;
+  }
+
   PlayerFinishBreakdown finishesForBeyblade(int beybladeId) {
-    var result = const PlayerFinishBreakdown();
-    if (beyblade1Id == beybladeId) {
-      result = result +
-          PlayerFinishBreakdown(
-            spinCount: p1Spin,
-            overCount: p1Over,
-            burstCount: p1Burst,
-            xtremeCount: p1Xtreme,
-          );
+    return resolvedBeybladeFinishes[beybladeId] ??
+        const PlayerFinishBreakdown();
+  }
+
+  int? get winningPlayerNumber {
+    if (isThreePlayer) {
+      final s3 = score3 ?? 0;
+      if (score1 > score2 && score1 > s3) return 1;
+      if (score2 > score1 && score2 > s3) return 2;
+      if (s3 > score1 && s3 > score2) return 3;
+      if (winnerId != null) {
+        if (teamIdsForPlayer(1).contains(winnerId)) return 1;
+        if (teamIdsForPlayer(2).contains(winnerId)) return 2;
+        if (teamIdsForPlayer(3).contains(winnerId)) return 3;
+      }
+      return null;
+    } else {
+      if (score1 > score2) return 1;
+      if (score2 > score1) return 2;
+      if (winnerId != null) {
+        if (winnerId == beyblade1Id) return 1;
+        if (winnerId == beyblade2Id) return 2;
+      }
+      return null;
     }
-    if (beyblade2Id == beybladeId) {
-      result = result +
-          PlayerFinishBreakdown(
-            spinCount: p2Spin,
-            overCount: p2Over,
-            burstCount: p2Burst,
-            xtremeCount: p2Xtreme,
-          );
-    }
-    if (isThreePlayer && beyblade3Id == beybladeId) {
-      result = result +
-          PlayerFinishBreakdown(
-            spinCount: p3Spin,
-            overCount: p3Over,
-            burstCount: p3Burst,
-            xtremeCount: p3Xtreme,
-          );
-    }
-    return result;
+  }
+
+  Set<int> get winningBeybladeIds {
+    final winPlayer = winningPlayerNumber;
+    if (winPlayer == null) return const <int>{};
+    return teamIdsForPlayer(winPlayer).toSet();
+  }
+
+  bool didBeybladeWin(int beybladeId) {
+    return winningBeybladeIds.contains(beybladeId);
   }
 
   int? get resolvedWinnerId {
     if (winnerId != null) return winnerId;
-    if (isThreePlayer) {
-      final s3 = score3 ?? 0;
-      if (score1 > score2 && score1 > s3) return beyblade1Id;
-      if (score2 > score1 && score2 > s3) return beyblade2Id;
-      if (s3 > score1 && s3 > score2) return beyblade3Id;
-      return null;
-    } else {
-      if (score1 > score2) return beyblade1Id;
-      if (score2 > score1) return beyblade2Id;
-      return null;
-    }
+    final winPlayer = winningPlayerNumber;
+    if (winPlayer == 1) return beyblade1Id;
+    if (winPlayer == 2) return beyblade2Id;
+    if (winPlayer == 3) return beyblade3Id;
+    return null;
   }
 
-  bool get isDraw => resolvedWinnerId == null;
+  bool get isDraw => winningPlayerNumber == null;
 
   bool get isPerfectVictory {
-    final wId = resolvedWinnerId;
-    if (wId == null) return false;
-    return isPerfectVictoryFor(wId);
-  }
-
-  bool isPerfectVictoryFor(int beybladeId) {
-    final wId = resolvedWinnerId;
-    if (wId == null || wId != beybladeId) return false;
+    final winPlayer = winningPlayerNumber;
+    if (winPlayer == null) return false;
 
     if (isThreePlayer) {
       final s3 = score3 ?? 0;
-      if (beyblade1Id == beybladeId) return score2 == 0 && s3 == 0;
-      if (beyblade2Id == beybladeId) return score1 == 0 && s3 == 0;
-      if (beyblade3Id == beybladeId) return score1 == 0 && score2 == 0;
+      if (winPlayer == 1) return score2 == 0 && s3 == 0;
+      if (winPlayer == 2) return score1 == 0 && s3 == 0;
+      if (winPlayer == 3) return score1 == 0 && score2 == 0;
       return false;
     }
 
-    if (beyblade1Id == beybladeId) return score2 == 0;
-    if (beyblade2Id == beybladeId) return score1 == 0;
+    if (winPlayer == 1) return score2 == 0;
+    if (winPlayer == 2) return score1 == 0;
     return false;
+  }
+
+  bool isPerfectVictoryFor(int beybladeId) {
+    return isPerfectVictory && didBeybladeWin(beybladeId);
+  }
+
+  String? _encodeTeamDataJson() {
+    final hasAnyData = team1BeybladeIds.isNotEmpty ||
+        team2BeybladeIds.isNotEmpty ||
+        team3BeybladeIds.isNotEmpty ||
+        team1BeybladeNames.isNotEmpty ||
+        team2BeybladeNames.isNotEmpty ||
+        team3BeybladeNames.isNotEmpty ||
+        beybladeFinishes.isNotEmpty;
+    if (!hasAnyData) return null;
+
+    final finishesMap = <String, Object?>{
+      for (final entry in beybladeFinishes.entries)
+        '${entry.key}': entry.value.toShortJson(),
+    };
+
+    return jsonEncode(<String, Object?>{
+      't1Ids': team1BeybladeIds,
+      't2Ids': team2BeybladeIds,
+      't3Ids': team3BeybladeIds,
+      't1Names': team1BeybladeNames,
+      't2Names': team2BeybladeNames,
+      't3Names': team3BeybladeNames,
+      'finishes': finishesMap,
+    });
   }
 
   Map<String, Object?> toMap() {
@@ -193,6 +366,11 @@ class BattleRecord {
       'p3_over': p3Over,
       'p3_burst': p3Burst,
       'p3_xtreme': p3Xtreme,
+      'target_score': targetScore,
+      'player1_name': player1Name,
+      'player2_name': player2Name,
+      'player3_name': player3Name,
+      'team_data_json': _encodeTeamDataJson(),
     };
   }
 
@@ -201,6 +379,27 @@ class BattleRecord {
     if (raw is num) return raw.toInt();
     if (raw is String) return int.tryParse(raw) ?? fallback;
     return fallback;
+  }
+
+  static List<int> _parseIntList(Object? raw) {
+    if (raw is! List<Object?>) return const <int>[];
+    final result = <int>[];
+    for (final item in raw) {
+      if (item is int) {
+        result.add(item);
+      } else if (item is num) {
+        result.add(item.toInt());
+      } else if (item is String) {
+        final parsed = int.tryParse(item);
+        if (parsed != null) result.add(parsed);
+      }
+    }
+    return result;
+  }
+
+  static List<String> _parseStringList(Object? raw) {
+    if (raw is! List<Object?>) return const <String>[];
+    return raw.whereType<String>().toList();
   }
 
   factory BattleRecord.fromMap(Map<String, Object?> map) {
@@ -213,6 +412,47 @@ class BattleRecord {
     } else {
       parsedTimestamp = DateTime.now();
     }
+
+    var t1Ids = const <int>[];
+    var t2Ids = const <int>[];
+    var t3Ids = const <int>[];
+    var t1Names = const <String>[];
+    var t2Names = const <String>[];
+    var t3Names = const <String>[];
+    var parsedFinishes = const <int, PlayerFinishBreakdown>{};
+
+    final rawTeamJson = map['team_data_json'];
+    if (rawTeamJson is String && rawTeamJson.trim().isNotEmpty) {
+      try {
+        final Object? decoded = jsonDecode(rawTeamJson);
+        if (decoded is Map<String, Object?>) {
+          t1Ids = _parseIntList(decoded['t1Ids']);
+          t2Ids = _parseIntList(decoded['t2Ids']);
+          t3Ids = _parseIntList(decoded['t3Ids']);
+          t1Names = _parseStringList(decoded['t1Names']);
+          t2Names = _parseStringList(decoded['t2Names']);
+          t3Names = _parseStringList(decoded['t3Names']);
+          final rawFinishes = decoded['finishes'];
+          if (rawFinishes is Map<String, Object?>) {
+            final finishesAcc = <int, PlayerFinishBreakdown>{};
+            for (final entry in rawFinishes.entries) {
+              final beyId = int.tryParse(entry.key);
+              final val = entry.value;
+              if (beyId != null && val is Map<String, Object?>) {
+                finishesAcc[beyId] = PlayerFinishBreakdown.fromShortJson(val);
+              }
+            }
+            parsedFinishes = finishesAcc;
+          }
+        }
+      } catch (_) {
+        // Mantiene retrocompatibilidad si el JSON está vacío o malformado.
+      }
+    }
+
+    final rawTarget = map['target_score'];
+    final int? parsedTarget =
+        rawTarget == null ? null : _parseInt(rawTarget);
 
     return BattleRecord(
       id: map['id'] as int?,
@@ -239,6 +479,17 @@ class BattleRecord {
       p3Over: _parseInt(map['p3_over']),
       p3Burst: _parseInt(map['p3_burst']),
       p3Xtreme: _parseInt(map['p3_xtreme']),
+      targetScore: parsedTarget,
+      player1Name: map['player1_name'] as String?,
+      player2Name: map['player2_name'] as String?,
+      player3Name: map['player3_name'] as String?,
+      team1BeybladeIds: t1Ids,
+      team2BeybladeIds: t2Ids,
+      team3BeybladeIds: t3Ids,
+      team1BeybladeNames: t1Names,
+      team2BeybladeNames: t2Names,
+      team3BeybladeNames: t3Names,
+      beybladeFinishes: parsedFinishes,
     );
   }
 
@@ -267,6 +518,17 @@ class BattleRecord {
     int? p3Over,
     int? p3Burst,
     int? p3Xtreme,
+    int? targetScore,
+    String? player1Name,
+    String? player2Name,
+    String? player3Name,
+    List<int>? team1BeybladeIds,
+    List<int>? team2BeybladeIds,
+    List<int>? team3BeybladeIds,
+    List<String>? team1BeybladeNames,
+    List<String>? team2BeybladeNames,
+    List<String>? team3BeybladeNames,
+    Map<int, PlayerFinishBreakdown>? beybladeFinishes,
   }) {
     return BattleRecord(
       id: id ?? this.id,
@@ -293,6 +555,17 @@ class BattleRecord {
       p3Over: p3Over ?? this.p3Over,
       p3Burst: p3Burst ?? this.p3Burst,
       p3Xtreme: p3Xtreme ?? this.p3Xtreme,
+      targetScore: targetScore ?? this.targetScore,
+      player1Name: player1Name ?? this.player1Name,
+      player2Name: player2Name ?? this.player2Name,
+      player3Name: player3Name ?? this.player3Name,
+      team1BeybladeIds: team1BeybladeIds ?? this.team1BeybladeIds,
+      team2BeybladeIds: team2BeybladeIds ?? this.team2BeybladeIds,
+      team3BeybladeIds: team3BeybladeIds ?? this.team3BeybladeIds,
+      team1BeybladeNames: team1BeybladeNames ?? this.team1BeybladeNames,
+      team2BeybladeNames: team2BeybladeNames ?? this.team2BeybladeNames,
+      team3BeybladeNames: team3BeybladeNames ?? this.team3BeybladeNames,
+      beybladeFinishes: beybladeFinishes ?? this.beybladeFinishes,
     );
   }
 
@@ -323,7 +596,11 @@ class BattleRecord {
         other.p3Spin == p3Spin &&
         other.p3Over == p3Over &&
         other.p3Burst == p3Burst &&
-        other.p3Xtreme == p3Xtreme;
+        other.p3Xtreme == p3Xtreme &&
+        other.targetScore == targetScore &&
+        other.player1Name == player1Name &&
+        other.player2Name == player2Name &&
+        other.player3Name == player3Name;
   }
 
   @override
@@ -352,5 +629,9 @@ class BattleRecord {
         p3Over,
         p3Burst,
         p3Xtreme,
+        targetScore,
+        player1Name,
+        player2Name,
+        player3Name,
       ]);
 }

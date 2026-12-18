@@ -850,37 +850,39 @@ class _IndividualBattleHistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final formattedDate =
         DateFormat('dd/MM/yyyy • HH:mm').format(battle.timestamp);
-    final winnerId = battle.resolvedWinnerId;
-    final isVictory = winnerId == currentBeybladeId;
-    final isDraw = winnerId == null;
+    final isDraw = battle.isDraw;
+    final isVictory = battle.didBeybladeWin(currentBeybladeId);
+    final isPerfectVictory = battle.isPerfectVictoryFor(currentBeybladeId);
 
-    final myScore = battle.beyblade1Id == currentBeybladeId
+    final inTeam1 = battle.teamIdsForPlayer(1).contains(currentBeybladeId);
+    final inTeam2 = battle.teamIdsForPlayer(2).contains(currentBeybladeId);
+    final inTeam3 = battle.isThreePlayer &&
+        battle.teamIdsForPlayer(3).contains(currentBeybladeId);
+
+    final myScore = inTeam1
         ? battle.score1
-        : (battle.beyblade2Id == currentBeybladeId
-            ? battle.score2
-            : (battle.score3 ?? 0));
+        : (inTeam2 ? battle.score2 : (battle.score3 ?? 0));
 
     final rivals = <String>[];
-    final rivalScores = <int>[];
-    if (battle.beyblade1Id != currentBeybladeId) {
-      rivals.add('${battle.beyblade1Name} (${battle.score1})');
-      rivalScores.add(battle.score1);
+    if (!inTeam1) {
+      final label = battle.hasThreePlayerTeamData
+          ? battle.displayPlayerName(1)
+          : battle.beyblade1Name;
+      rivals.add('$label (${battle.score1})');
     }
-    if (battle.beyblade2Id != currentBeybladeId) {
-      rivals.add('${battle.beyblade2Name} (${battle.score2})');
-      rivalScores.add(battle.score2);
+    if (!inTeam2) {
+      final label = battle.hasThreePlayerTeamData
+          ? battle.displayPlayerName(2)
+          : battle.beyblade2Name;
+      rivals.add('$label (${battle.score2})');
     }
-    if (battle.isThreePlayer &&
-        battle.beyblade3Id != null &&
-        battle.beyblade3Id != currentBeybladeId) {
+    if (battle.isThreePlayer && !inTeam3) {
       final s3 = battle.score3 ?? 0;
-      rivals.add('${battle.beyblade3Name ?? "BLADER 3"} ($s3)');
-      rivalScores.add(s3);
+      final label = battle.hasThreePlayerTeamData
+          ? battle.displayPlayerName(3)
+          : (battle.beyblade3Name ?? 'BLADER 3');
+      rivals.add('$label ($s3)');
     }
-
-    final isPerfectVictory = isVictory &&
-        rivalScores.isNotEmpty &&
-        rivalScores.every((score) => score == 0);
 
     final statusLabel = isDraw
         ? 'EMPATE'
@@ -1153,11 +1155,11 @@ class _FullOwnBattleHistorySheet extends ConsumerWidget {
 
     final victoriesCount = beyId == null
         ? 0
-        : ownBattles.where((b) => b.resolvedWinnerId == beyId).length;
+        : ownBattles.where((b) => b.didBeybladeWin(beyId)).length;
     final defeatsCount = beyId == null
         ? 0
         : ownBattles
-            .where((b) => !b.isDraw && b.resolvedWinnerId != beyId)
+            .where((b) => !b.isDraw && !b.didBeybladeWin(beyId))
             .length;
     final perfectCount = beyId == null
         ? 0
@@ -1170,9 +1172,9 @@ class _FullOwnBattleHistorySheet extends ConsumerWidget {
               case _OwnBattleFilter.all:
                 return true;
               case _OwnBattleFilter.victories:
-                return b.resolvedWinnerId == beyId;
+                return b.didBeybladeWin(beyId);
               case _OwnBattleFilter.defeats:
-                return !b.isDraw && b.resolvedWinnerId != beyId;
+                return !b.isDraw && !b.didBeybladeWin(beyId);
               case _OwnBattleFilter.perfect:
                 return b.isPerfectVictoryFor(beyId);
             }

@@ -11,7 +11,7 @@ class DatabaseHelper {
   DatabaseHelper._internal();
 
   static const String _dbName = 'beyblade_stats.db';
-  static const int _dbVersion = 8;
+  static const int _dbVersion = 9;
 
   static const String tableBeyblades = 'beyblades';
   static const String tableBattles = 'battles';
@@ -96,6 +96,11 @@ class DatabaseHelper {
         p3_over INTEGER NOT NULL DEFAULT 0,
         p3_burst INTEGER NOT NULL DEFAULT 0,
         p3_xtreme INTEGER NOT NULL DEFAULT 0,
+        target_score INTEGER,
+        player1_name TEXT,
+        player2_name TEXT,
+        player3_name TEXT,
+        team_data_json TEXT,
         FOREIGN KEY (beyblade1_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE,
         FOREIGN KEY (beyblade2_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE,
         FOREIGN KEY (beyblade3_id) REFERENCES $tableBeyblades (id) ON DELETE CASCADE
@@ -230,10 +235,31 @@ class DatabaseHelper {
         existingColumnNames.add('bladeType');
       }
     }
+
+    if (oldVersion < 9) {
+      final v9BattleMigrations = <String, String>{
+        'target_score': 'INTEGER',
+        'player1_name': 'TEXT',
+        'player2_name': 'TEXT',
+        'player3_name': 'TEXT',
+        'team_data_json': 'TEXT',
+      };
+
+      for (final entry in v9BattleMigrations.entries) {
+        if (!battlesColumns.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE $tableBattles ADD COLUMN ${entry.key} ${entry.value}',
+          );
+          battlesColumns.add(entry.key);
+        }
+      }
+    }
   }
 
   /// Recalcula con exactitud `wins`, `losses` y `draws` de todos los Beyblades
   /// a partir de las filas actuales de `battles` para evitar datos fantasma.
+  /// En partidas 3J por equipos (Opción A), todos los Beyblades del equipo
+  /// ganador suman +1 Victoria y todos los de los 2 equipos perdedores +1 Derrota.
   Future<void> _recalculateAllBeybladeRecordsInTxn(Transaction txn) async {
     await txn.rawUpdate(
       'UPDATE $tableBeyblades SET wins = 0, losses = 0, draws = 0',
@@ -247,22 +273,19 @@ class DatabaseHelper {
     final drawsMap = <int, int>{};
 
     for (final battle in battles) {
-      final participantIds = <int>{
-        battle.beyblade1Id,
-        battle.beyblade2Id,
-        if (battle.isThreePlayer && battle.beyblade3Id != null)
-          battle.beyblade3Id!,
-      };
+      final participantIds = battle.allParticipantBeybladeIds;
+      final winningIds = battle.winningBeybladeIds;
 
-      final resolvedWinner = battle.resolvedWinnerId;
-      if (resolvedWinner == null) {
+      if (winningIds.isEmpty) {
         for (final pid in participantIds) {
           drawsMap[pid] = (drawsMap[pid] ?? 0) + 1;
         }
       } else {
-        winsMap[resolvedWinner] = (winsMap[resolvedWinner] ?? 0) + 1;
+        for (final wid in winningIds) {
+          winsMap[wid] = (winsMap[wid] ?? 0) + 1;
+        }
         for (final pid in participantIds) {
-          if (pid != resolvedWinner) {
+          if (!winningIds.contains(pid)) {
             lossesMap[pid] = (lossesMap[pid] ?? 0) + 1;
           }
         }

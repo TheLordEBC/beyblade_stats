@@ -65,7 +65,7 @@ class BackupService {
 
   const BackupService(this._dbHelper);
 
-  static const int currentBackupSchemaVersion = 8;
+  static const int currentBackupSchemaVersion = 9;
   static const String _imagesSubfolderName = 'beyblade_images';
 
   Map<String, Object?> _serializeBeybladeWithImage(Beyblade beyblade) {

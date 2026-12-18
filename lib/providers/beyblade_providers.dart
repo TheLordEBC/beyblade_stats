@@ -242,27 +242,15 @@ final topFinishLeadersProvider = Provider<TopFinishLeadersSummary>((ref) {
   }
 
   for (final battle in battles) {
-    accumulate(
-      battle.beyblade1Id,
-      battle.p1Spin,
-      battle.p1Over,
-      battle.p1Burst,
-      battle.p1Xtreme,
-    );
-    accumulate(
-      battle.beyblade2Id,
-      battle.p2Spin,
-      battle.p2Over,
-      battle.p2Burst,
-      battle.p2Xtreme,
-    );
-    if (battle.isThreePlayer && battle.beyblade3Id != null) {
+    final perBeyFinishes = battle.resolvedBeybladeFinishes;
+    for (final entry in perBeyFinishes.entries) {
+      final f = entry.value;
       accumulate(
-        battle.beyblade3Id,
-        battle.p3Spin,
-        battle.p3Over,
-        battle.p3Burst,
-        battle.p3Xtreme,
+        entry.key,
+        f.spinCount,
+        f.overCount,
+        f.burstCount,
+        f.xtremeCount,
       );
     }
   }
