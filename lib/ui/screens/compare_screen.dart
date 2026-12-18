@@ -356,9 +356,13 @@ class CompareScreen extends ConsumerWidget {
                 );
 
           final allBattles = battlesAsync.valueOrNull ?? const <BattleRecord>[];
+          // Enfrentamiento Directo (H2H) contabiliza únicamente batallas 1v1 (modo 2J)
           final directBattles = (bey1.id != null && bey2.id != null)
               ? allBattles
-                  .where((b) => b.involvesBoth(bey1.id!, bey2.id!))
+                  .where(
+                    (b) =>
+                        !b.isThreePlayer && b.involvesBoth(bey1.id!, bey2.id!),
+                  )
                   .toList()
               : const <BattleRecord>[];
 

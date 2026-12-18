@@ -1809,18 +1809,27 @@ class _ThreePlayerScoreCell extends StatelessWidget {
           ),
         ),
         if (teamNames.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 3),
-          Text(
-            teamNames.join(' • '),
-            style: const TextStyle(
-              color: AppTheme.textMuted,
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
+          const SizedBox(height: 5),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              for (var i = 0; i < teamNames.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: 2),
+                Text(
+                  teamNames[i],
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.15,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
           ),
         ],
       ],
