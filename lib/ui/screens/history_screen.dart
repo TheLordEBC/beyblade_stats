@@ -780,8 +780,9 @@ class _OlympicPodiumSection extends StatelessWidget {
                   beyblade: second,
                   medalColor: _silverColor,
                   borderThickness: 2.0,
-                  minHeight: 146,
-                  topPadding: 14,
+                  minHeight: 194,
+                  topPadding: 11,
+                  imageMaxSize: 68,
                   primaryMetric: _primaryMetricText(second),
                   secondaryMetric: _secondaryMetricText(second),
                   metricAccent: category.accentColor,
@@ -799,8 +800,9 @@ class _OlympicPodiumSection extends StatelessWidget {
                   beyblade: first,
                   medalColor: _goldColor,
                   borderThickness: 2.5,
-                  minHeight: 172,
-                  topPadding: 18,
+                  minHeight: 222,
+                  topPadding: 14,
+                  imageMaxSize: 86,
                   isChampion: true,
                   primaryMetric: _primaryMetricText(first),
                   secondaryMetric: _secondaryMetricText(first),
@@ -819,8 +821,9 @@ class _OlympicPodiumSection extends StatelessWidget {
                   beyblade: third,
                   medalColor: _bronzeColor,
                   borderThickness: 2.0,
-                  minHeight: 132,
-                  topPadding: 11,
+                  minHeight: 180,
+                  topPadding: 10,
+                  imageMaxSize: 62,
                   primaryMetric: _primaryMetricText(third),
                   secondaryMetric: _secondaryMetricText(third),
                   metricAccent: category.accentColor,
@@ -840,6 +843,7 @@ class _OlympicPodiumCard extends StatelessWidget {
   final double borderThickness;
   final double minHeight;
   final double topPadding;
+  final double imageMaxSize;
   final bool isChampion;
   final String primaryMetric;
   final String secondaryMetric;
@@ -853,6 +857,7 @@ class _OlympicPodiumCard extends StatelessWidget {
     required this.borderThickness,
     required this.minHeight,
     required this.topPadding,
+    required this.imageMaxSize,
     this.isChampion = false,
     required this.primaryMetric,
     required this.secondaryMetric,
@@ -862,6 +867,7 @@ class _OlympicPodiumCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final beyColor = AppTheme.accentForBeyblade(beyblade);
     final hasPhoto = beyblade.imagePath != null &&
         beyblade.imagePath!.trim().isNotEmpty &&
         File(beyblade.imagePath!).existsSync();
@@ -875,7 +881,7 @@ class _OlympicPodiumCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Container(
-            padding: EdgeInsets.fromLTRB(12, topPadding, 12, 12),
+            padding: EdgeInsets.fromLTRB(9, topPadding, 9, 10),
             decoration: BoxDecoration(
               color: AppTheme.surface,
               gradient: isChampion
@@ -901,98 +907,138 @@ class _OlympicPodiumCard extends StatelessWidget {
                 ),
               ],
             ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: medalColor.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: medalColor.withValues(alpha: 0.65),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (isChampion) ...<Widget>[
-                        Icon(
-                          Icons.emoji_events_rounded,
-                          size: 12,
-                          color: medalColor,
-                        ),
-                        const SizedBox(width: 3),
-                      ],
-                      Text(
-                        '#$rank',
-                        style: TextStyle(
-                          color: medalColor,
-                          fontSize: isChampion ? 12 : 11,
-                          fontWeight: FontWeight.w900,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final avatarSize =
+                    (constraints.maxWidth * (isChampion ? 0.82 : 0.78))
+                        .clamp(48.0, imageMaxSize);
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    // 1. Arriba: Badge de posición centrado
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: medalColor.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: medalColor.withValues(alpha: 0.65),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                if (hasPhoto)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
-                    child: Image.file(
-                      File(beyblade.imagePath!),
-                      width: isChampion ? 26 : 22,
-                      height: isChampion ? 26 : 22,
-                      fit: BoxFit.cover,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (isChampion) ...<Widget>[
+                            Icon(
+                              Icons.emoji_events_rounded,
+                              size: 12,
+                              color: medalColor,
+                            ),
+                            const SizedBox(width: 3),
+                          ],
+                          Text(
+                            '#$rank',
+                            style: TextStyle(
+                              color: medalColor,
+                              fontSize: isChampion ? 12 : 11,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  )
-                else
-                  AppTheme.buildTypeIcon(
-                    beyblade.type,
-                    size: isChampion ? 20 : 17,
-                  ),
-              ],
+                    SizedBox(height: isChampion ? 10 : 8),
+                    // 2. Centro: Imagen grande del Beyblade estilo tarjeta del Estadio
+                    Container(
+                      width: avatarSize,
+                      height: avatarSize,
+                      decoration: BoxDecoration(
+                        color: beyColor.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(
+                          isChampion ? 16 : 14,
+                        ),
+                        border: Border.all(
+                          color: beyColor,
+                          width: isChampion ? 2.2 : 1.8,
+                        ),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: beyColor.withValues(alpha: 0.38),
+                            blurRadius: isChampion ? 12 : 8,
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: hasPhoto
+                          ? Image.file(
+                              File(beyblade.imagePath!),
+                              fit: BoxFit.cover,
+                            )
+                          : Center(
+                              child: AppTheme.buildTypeIcon(
+                                beyblade.type,
+                                size: avatarSize * 0.5,
+                                color: beyColor,
+                              ),
+                            ),
+                    ),
+                    SizedBox(height: isChampion ? 9 : 7),
+                    // 3. Debajo de la imagen: Nombre compacto en 1 línea
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        beyblade.name,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: isChampion ? 11.5 : 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    // 4. Abajo: Estadística principal destacada + récord compacto
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        primaryMetric,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: isChampion ? medalColor : metricAccent,
+                          fontSize: isChampion ? 18.5 : 16,
+                          fontWeight: FontWeight.w900,
+                          height: 1.05,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        secondaryMetric,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: AppTheme.textMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-            SizedBox(height: isChampion ? 14 : 10),
-            AutoScrollMarqueeText(
-              text: beyblade.name,
-              style: TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: isChampion ? 14.5 : 13,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              primaryMetric,
-              style: TextStyle(
-                color: isChampion ? medalColor : metricAccent,
-                fontSize: isChampion ? 19 : 16.5,
-                fontWeight: FontWeight.w900,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            AutoScrollMarqueeText(
-              text: secondaryMetric,
-              style: const TextStyle(
-                color: AppTheme.textMuted,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-      ),
       ),
     );
   }
