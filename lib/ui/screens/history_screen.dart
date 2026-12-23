@@ -40,37 +40,37 @@ final rankingCategoryProvider =
   RankingCategoryNotifier.new,
 );
 
-class _DailyBattleGroup {
-  final DateTime dayDate;
-  final String headerLabel;
-  final bool isToday;
+enum _BattleTimeCategory {
+  today('Hoy', Icons.today_rounded, true),
+  yesterday('Ayer', Icons.history_rounded, false),
+  thisMonth('Este mes', Icons.date_range_rounded, false),
+  thisYear('Este año', Icons.calendar_month_rounded, false),
+  previousYears('Años anteriores', Icons.inventory_2_outlined, false);
+
+  final String label;
+  final IconData icon;
+  final bool expandByDefault;
+
+  const _BattleTimeCategory(this.label, this.icon, this.expandByDefault);
+}
+
+class _TimeCategoryBattleGroup {
+  final _BattleTimeCategory category;
   final List<BattleRecord> battles;
 
-  const _DailyBattleGroup({
-    required this.dayDate,
-    required this.headerLabel,
-    required this.isToday,
+  const _TimeCategoryBattleGroup({
+    required this.category,
     required this.battles,
   });
+
+  bool get isToday => category == _BattleTimeCategory.today;
+  bool get showDateInCard =>
+      category != _BattleTimeCategory.today &&
+      category != _BattleTimeCategory.yesterday;
 }
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
-
-  static const List<String> _spanishMonthsShort = <String>[
-    'Ene',
-    'Feb',
-    'Mar',
-    'Abr',
-    'May',
-    'Jun',
-    'Jul',
-    'Ago',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dic',
-  ];
 
   Map<int, int> _computePerfectWinsMap(List<BattleRecord> battles) {
     final counts = <int, int>{};
@@ -131,46 +131,43 @@ class HistoryScreen extends ConsumerWidget {
     return sorted.take(3).toList();
   }
 
-  String _formatSpanishDate(DateTime date, DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final target = DateTime(date.year, date.month, date.day);
-
-    final monthName = _spanishMonthsShort[(date.month - 1).clamp(0, 11)];
-    final baseDate = '${date.day} $monthName ${date.year}';
-
-    if (target == today) {
-      return 'Hoy - $baseDate';
-    }
-    if (target == yesterday) {
-      return 'Ayer - $baseDate';
-    }
-    return baseDate;
-  }
-
-  List<_DailyBattleGroup> _groupBattlesByDay(List<BattleRecord> battles) {
-    if (battles.isEmpty) return const <_DailyBattleGroup>[];
+  List<_TimeCategoryBattleGroup> _groupBattlesByTimeCategory(
+    List<BattleRecord> battles,
+  ) {
+    if (battles.isEmpty) return const <_TimeCategoryBattleGroup>[];
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
 
-    final groupedMap = <DateTime, List<BattleRecord>>{};
+    final buckets = <_BattleTimeCategory, List<BattleRecord>>{
+      for (final cat in _BattleTimeCategory.values) cat: <BattleRecord>[],
+    };
+
     for (final battle in battles) {
       final localTs = battle.timestamp.toLocal();
-      final dayKey = DateTime(localTs.year, localTs.month, localTs.day);
-      groupedMap.putIfAbsent(dayKey, () => <BattleRecord>[]).add(battle);
+      final day = DateTime(localTs.year, localTs.month, localTs.day);
+
+      if (day == today) {
+        buckets[_BattleTimeCategory.today]!.add(battle);
+      } else if (day == yesterday) {
+        buckets[_BattleTimeCategory.yesterday]!.add(battle);
+      } else if (localTs.year == now.year && localTs.month == now.month) {
+        buckets[_BattleTimeCategory.thisMonth]!.add(battle);
+      } else if (localTs.year == now.year) {
+        buckets[_BattleTimeCategory.thisYear]!.add(battle);
+      } else {
+        buckets[_BattleTimeCategory.previousYears]!.add(battle);
+      }
     }
 
-    final sortedKeys = groupedMap.keys.toList()
-      ..sort((a, b) => b.compareTo(a));
-
-    return sortedKeys.map((dayKey) {
-      return _DailyBattleGroup(
-        dayDate: dayKey,
-        headerLabel: _formatSpanishDate(dayKey, now),
-        isToday: dayKey == today,
-        battles: groupedMap[dayKey]!,
-      );
-    }).toList();
+    return <_TimeCategoryBattleGroup>[
+      for (final cat in _BattleTimeCategory.values)
+        if (buckets[cat]!.isNotEmpty)
+          _TimeCategoryBattleGroup(
+            category: cat,
+            battles: buckets[cat]!,
+          ),
+    ];
   }
 
   Future<void> _showTop10FinishModal({
@@ -655,7 +652,7 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 24),
                     const Text(
-                      'HISTORIAL DE BATALLAS POR DÍA',
+                      'HISTORIAL DE BATALLAS',
                       style: TextStyle(
                         color: AppTheme.textSecondary,
                         fontSize: 12,
@@ -714,7 +711,7 @@ class HistoryScreen extends ConsumerWidget {
                   );
                 }
 
-                final dailyGroups = _groupBattlesByDay(battles);
+                final timeGroups = _groupBattlesByTimeCategory(battles);
 
                 return SliverPadding(
                   padding: EdgeInsets.fromLTRB(
@@ -724,11 +721,11 @@ class HistoryScreen extends ConsumerWidget {
                     32,
                   ),
                   sliver: SliverList.separated(
-                    itemCount: dailyGroups.length,
+                    itemCount: timeGroups.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final group = dailyGroups[index];
-                      return _DailyBattleGroupTile(
+                      final group = timeGroups[index];
+                      return _TimeCategoryBattleGroupTile(
                         group: group,
                         onDeleteBattle: (battleId) async {
                           HapticFeedback.lightImpact();
@@ -1235,14 +1232,88 @@ class _TopFinishLeaderCard extends StatelessWidget {
     return blade.isNotEmpty ? blade : bey.name;
   }
 
+  Widget _buildCleanMiniImage(Beyblade bey, {double size = 34}) {
+    final photoPath = bey.imagePath;
+    final hasPhoto = photoPath != null &&
+        photoPath.trim().isNotEmpty &&
+        File(photoPath).existsSync();
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: hasPhoto
+          ? Image.file(
+              File(photoPath),
+              fit: BoxFit.contain,
+            )
+          : Center(
+              child: AppTheme.buildTypeIcon(
+                bey.type,
+                size: size * 0.72,
+              ),
+            ),
+    );
+  }
+
+  Widget _buildTiedLeadersImageStack(List<Beyblade> tiedLeaders) {
+    const double itemSize = 32;
+    const double offset = 17;
+    const int maxVisible = 3;
+
+    final visible = tiedLeaders.take(maxVisible).toList();
+    final overflowCount = tiedLeaders.length - visible.length;
+    final hasOverflow = overflowCount > 0;
+
+    final double totalWidth = itemSize +
+        ((visible.length - 1) * offset) +
+        (hasOverflow ? 24.0 : 0.0);
+
+    return SizedBox(
+      width: totalWidth,
+      height: itemSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
+        children: <Widget>[
+          for (var i = 0; i < visible.length; i++)
+            Positioned(
+              left: i * offset,
+              child: _buildCleanMiniImage(visible[i], size: itemSize),
+            ),
+          if (hasOverflow)
+            Positioned(
+              left: (visible.length * offset) + 6,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: AppTheme.background,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: 0.65),
+                    width: 1.1,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '+$overflowCount',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final leader = leaderData.leader;
     final hasData = leaderData.hasData && leader != null;
-    final photoPath = leader?.imagePath;
-    final hasPhoto = photoPath != null &&
-        photoPath.trim().isNotEmpty &&
-        File(photoPath).existsSync();
 
     return Material(
       color: AppTheme.surface,
@@ -1325,126 +1396,127 @@ class _TopFinishLeaderCard extends StatelessWidget {
                     ),
                   ),
                 )
-              else
+              else if (leaderData.hasTie) ...<Widget>[
+                // Empate en 1º lugar: Stack horizontal compacto de mini-imágenes limpias + Empate (N)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _buildTiedLeadersImageStack(
+                          leaderData.tiedLeaders,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.background,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: AppTheme.borderSubtle,
+                        ),
+                      ),
+                      child: Text(
+                        'Empate (${leaderData.tiedCount})',
+                        style: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                AutoScrollMarqueeWidget(
+                  contentKey: leaderData.concatenatedLeaderNames,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      for (var i = 0;
+                          i < leaderData.tiedLeaders.length;
+                          i++) ...<Widget>[
+                        if (i > 0)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              '•',
+                              style: TextStyle(
+                                color: AppTheme.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        AppTheme.buildTypeIcon(
+                          leaderData.tiedLeaders[i].type,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _shortBladeName(leaderData.tiedLeaders[i]),
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${leaderData.count} $unitLabel',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ] else
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     // Mini-imagen limpia del Beyblade líder (sin marco ni fondo)
-                    SizedBox(
-                      width: 38,
-                      height: 38,
-                      child: hasPhoto
-                          ? Image.file(
-                              File(photoPath),
-                              fit: BoxFit.contain,
-                            )
-                          : Center(
-                              child: AppTheme.buildTypeIcon(
-                                leader.type,
-                                size: 28,
-                              ),
-                            ),
-                    ),
+                    _buildCleanMiniImage(leader, size: 38),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          if (leaderData.hasTie)
-                            AutoScrollMarqueeWidget(
-                              contentKey: leaderData.concatenatedLeaderNames,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  for (var i = 0;
-                                      i < leaderData.tiedLeaders.length;
-                                      i++) ...<Widget>[
-                                    if (i > 0)
-                                      const Padding(
-                                        padding:
-                                            EdgeInsets.symmetric(horizontal: 6),
-                                        child: Text(
-                                          '•',
-                                          style: TextStyle(
-                                            color: AppTheme.textMuted,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    AppTheme.buildTypeIcon(
-                                      leaderData.tiedLeaders[i].type,
-                                      size: 14,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      _shortBladeName(
-                                        leaderData.tiedLeaders[i],
-                                      ),
-                                      style: const TextStyle(
-                                        color: AppTheme.textPrimary,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                      maxLines: 1,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            )
-                          else
-                            Text(
-                              _shortBladeName(leader),
-                              style: const TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            _shortBladeName(leader),
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: <Widget>[
-                              Flexible(
-                                child: Text(
-                                  '${leaderData.count} $unitLabel',
-                                  style: TextStyle(
-                                    color: accentColor,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (leaderData.hasTie) ...<Widget>[
-                                const SizedBox(width: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.background,
-                                    borderRadius: BorderRadius.circular(5),
-                                    border: Border.all(
-                                      color: AppTheme.borderSubtle,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Empate (${leaderData.tiedCount})',
-                                    style: const TextStyle(
-                                      color: AppTheme.textSecondary,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
+                          Text(
+                            '${leaderData.count} $unitLabel',
+                            style: TextStyle(
+                              color: accentColor,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -1459,11 +1531,11 @@ class _TopFinishLeaderCard extends StatelessWidget {
   }
 }
 
-class _DailyBattleGroupTile extends StatelessWidget {
-  final _DailyBattleGroup group;
+class _TimeCategoryBattleGroupTile extends StatelessWidget {
+  final _TimeCategoryBattleGroup group;
   final ValueChanged<int> onDeleteBattle;
 
-  const _DailyBattleGroupTile({
+  const _TimeCategoryBattleGroupTile({
     required this.group,
     required this.onDeleteBattle,
   });
@@ -1489,9 +1561,9 @@ class _DailyBattleGroupTile extends StatelessWidget {
         ),
         child: ExpansionTile(
           key: PageStorageKey<String>(
-            'day_group_${group.dayDate.toIso8601String()}',
+            'time_group_${group.category.name}',
           ),
-          initiallyExpanded: group.isToday,
+          initiallyExpanded: group.category.expandByDefault,
           tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           iconColor: accentColor,
@@ -1504,15 +1576,13 @@ class _DailyBattleGroupTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
-              group.isToday
-                  ? Icons.today_rounded
-                  : Icons.calendar_month_rounded,
+              group.category.icon,
               size: 18,
               color: accentColor,
             ),
           ),
           title: Text(
-            group.headerLabel,
+            group.category.label,
             style: TextStyle(
               color: group.isToday
                   ? AppTheme.textPrimary
@@ -1553,6 +1623,7 @@ class _DailyBattleGroupTile extends StatelessWidget {
               padding: EdgeInsets.only(top: idx == 0 ? 4 : 10),
               child: _BattleHistoryCard(
                 battle: battle,
+                showDate: group.showDateInCard,
                 onDelete: battle.id == null
                     ? null
                     : () => onDeleteBattle(battle.id!),
@@ -1567,10 +1638,12 @@ class _DailyBattleGroupTile extends StatelessWidget {
 
 class _BattleHistoryCard extends StatelessWidget {
   final BattleRecord battle;
+  final bool showDate;
   final VoidCallback? onDelete;
 
   const _BattleHistoryCard({
     required this.battle,
+    this.showDate = false,
     this.onDelete,
   });
 
@@ -1582,7 +1655,9 @@ class _BattleHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final formattedTime = DateFormat('HH:mm').format(battle.timestamp);
+    final formattedTime = showDate
+        ? DateFormat('dd/MM/yy • HH:mm').format(battle.timestamp)
+        : DateFormat('HH:mm').format(battle.timestamp);
     final isThreePlayer = battle.isThreePlayer;
     final winPlayer = battle.winningPlayerNumber;
     final isPerfectVictory = battle.isPerfectVictory;

@@ -106,16 +106,58 @@ class AppTheme {
   static const Color textMuted = Color(0xFF64748B);
 
   static const List<BeyColorOption> beybladeColorPalette = <BeyColorOption>[
-    // Colores clásicos originales
+    // Rojos / Rosas
     BeyColorOption(
-      label: 'Azul fuerte',
-      hex: '#1565C0',
-      color: Color(0xFF1565C0),
+      label: 'Rosa Fucsia',
+      hex: '#FF4081',
+      color: Color(0xFFFF4081),
     ),
     BeyColorOption(
-      label: 'Azul claro',
-      hex: '#29B6F6',
-      color: Color(0xFF29B6F6),
+      label: 'Rojo Neón',
+      hex: '#FF1744',
+      color: Color(0xFFFF1744),
+    ),
+    BeyColorOption(
+      label: 'Rojo clásico',
+      hex: '#E53935',
+      color: Color(0xFFE53935),
+    ),
+    BeyColorOption(
+      label: 'Rojo Carmesí',
+      hex: '#BE123C',
+      color: Color(0xFFBE123C),
+    ),
+    // Naranjas / Amarillos / Ámbar / Tierra
+    BeyColorOption(
+      label: 'Naranja Eléctrico',
+      hex: '#FF6D00',
+      color: Color(0xFFFF6D00),
+    ),
+    BeyColorOption(
+      label: 'Amarillo',
+      hex: '#EAB308',
+      color: Color(0xFFEAB308),
+    ),
+    BeyColorOption(
+      label: 'Ámbar Oscuro',
+      hex: '#B45309',
+      color: Color(0xFFB45309),
+    ),
+    BeyColorOption(
+      label: 'Café / Marrón',
+      hex: '#6D4C41',
+      color: Color(0xFF6D4C41),
+    ),
+    BeyColorOption(
+      label: 'Amarillo Verdoso',
+      hex: '#84CC16',
+      color: Color(0xFF84CC16),
+    ),
+    // Verdes y transición hacia azules
+    BeyColorOption(
+      label: 'Verde Esmeralda Brillante',
+      hex: '#00E676',
+      color: Color(0xFF00E676),
     ),
     BeyColorOption(
       label: 'Verde claro',
@@ -128,50 +170,20 @@ class AppTheme {
       color: Color(0xFF1B5E20),
     ),
     BeyColorOption(
-      label: 'Amarillo',
-      hex: '#EAB308',
-      color: Color(0xFFEAB308),
+      label: 'Azul Verdoso',
+      hex: '#0D9488',
+      color: Color(0xFF0D9488),
     ),
-    BeyColorOption(
-      label: 'Morado clásico',
-      hex: '#8E24AA',
-      color: Color(0xFF8E24AA),
-    ),
-    BeyColorOption(
-      label: 'Rojo clásico',
-      hex: '#E53935',
-      color: Color(0xFFE53935),
-    ),
-    BeyColorOption(
-      label: 'Gris oscuro',
-      hex: '#424242',
-      color: Color(0xFF424242),
-    ),
-    BeyColorOption(
-      label: 'Café / Marrón',
-      hex: '#6D4C41',
-      color: Color(0xFF6D4C41),
-    ),
-    // Colores brillantes de alto contraste
-    BeyColorOption(
-      label: 'Rojo Neón',
-      hex: '#FF1744',
-      color: Color(0xFFFF1744),
-    ),
-    BeyColorOption(
-      label: 'Naranja Eléctrico',
-      hex: '#FF6D00',
-      color: Color(0xFFFF6D00),
-    ),
-    BeyColorOption(
-      label: 'Verde Esmeralda Brillante',
-      hex: '#00E676',
-      color: Color(0xFF00E676),
-    ),
+    // Azules / Cian
     BeyColorOption(
       label: 'Cian Eléctrico',
       hex: '#00E5FF',
       color: Color(0xFF00E5FF),
+    ),
+    BeyColorOption(
+      label: 'Azul claro',
+      hex: '#29B6F6',
+      color: Color(0xFF29B6F6),
     ),
     BeyColorOption(
       label: 'Azul Rey Brillante',
@@ -179,44 +191,31 @@ class AppTheme {
       color: Color(0xFF2979FF),
     ),
     BeyColorOption(
+      label: 'Azul fuerte',
+      hex: '#1565C0',
+      color: Color(0xFF1565C0),
+    ),
+    // Morados / Violetas
+    BeyColorOption(
       label: 'Púrpura Neón',
       hex: '#D500F9',
       color: Color(0xFFD500F9),
     ),
     BeyColorOption(
-      label: 'Rosa Fucsia',
-      hex: '#FF4081',
-      color: Color(0xFFFF4081),
-    ),
-    BeyColorOption(
-      label: 'Blanco Hielo',
-      hex: '#F5F5F5',
-      color: Color(0xFFF5F5F5),
-    ),
-    BeyColorOption(
-      label: 'Azul Verdoso',
-      hex: '#0D9488',
-      color: Color(0xFF0D9488),
+      label: 'Morado clásico',
+      hex: '#8E24AA',
+      color: Color(0xFF8E24AA),
     ),
     BeyColorOption(
       label: 'Violeta Real',
       hex: '#6D28D9',
       color: Color(0xFF6D28D9),
     ),
+    // Neutro claro
     BeyColorOption(
-      label: 'Rojo Carmesí',
-      hex: '#BE123C',
-      color: Color(0xFFBE123C),
-    ),
-    BeyColorOption(
-      label: 'Amarillo Verdoso',
-      hex: '#84CC16',
-      color: Color(0xFF84CC16),
-    ),
-    BeyColorOption(
-      label: 'Ámbar Oscuro',
-      hex: '#B45309',
-      color: Color(0xFFB45309),
+      label: 'Blanco Hielo',
+      hex: '#F5F5F5',
+      color: Color(0xFFF5F5F5),
     ),
   ];
 
