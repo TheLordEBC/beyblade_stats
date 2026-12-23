@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,7 +10,6 @@ import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
-import '../widgets/auto_scroll_marquee_text.dart';
 import 'beyblade_detail_screen.dart';
 
 enum RankingSortCategory {
@@ -1124,93 +1124,97 @@ class _TopFinishesGridSection extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Spin',
-                pointsBadge: '+1',
-                unitLabel: 'Spin',
-                leaderData: summary.topSpin,
-                accentColor: AppTheme.emeraldGreen,
-                onTap: () => onTapCategory(
-                  'Spin Finish',
-                  '+1',
-                  'Spin',
-                  AppTheme.emeraldGreen,
-                  Icons.cyclone_rounded,
-                  summary.topSpin,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: _TopFinishLeaderCard(
+                  title: 'Top Spin',
+                  pointsBadge: '+1',
+                  unitLabel: 'Spin',
+                  leaderData: summary.topSpin,
+                  accentColor: AppTheme.emeraldGreen,
+                  onTap: () => onTapCategory(
+                    'Spin Finish',
+                    '+1',
+                    'Spin',
+                    AppTheme.emeraldGreen,
+                    Icons.cyclone_rounded,
+                    summary.topSpin,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Over',
-                pointsBadge: '+2',
-                unitLabel: 'Over',
-                leaderData: summary.topOver,
-                accentColor: const Color(0xFF06B6D4),
-                onTap: () => onTapCategory(
-                  'Over Finish',
-                  '+2',
-                  'Over',
-                  const Color(0xFF06B6D4),
-                  Icons.logout_rounded,
-                  summary.topOver,
+              const SizedBox(width: 10),
+              Expanded(
+                child: _TopFinishLeaderCard(
+                  title: 'Top Over',
+                  pointsBadge: '+2',
+                  unitLabel: 'Over',
+                  leaderData: summary.topOver,
+                  accentColor: const Color(0xFF06B6D4),
+                  onTap: () => onTapCategory(
+                    'Over Finish',
+                    '+2',
+                    'Over',
+                    const Color(0xFF06B6D4),
+                    Icons.logout_rounded,
+                    summary.topOver,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Burst',
-                pointsBadge: '+2',
-                unitLabel: 'Burst',
-                leaderData: summary.topBurst,
-                accentColor: AppTheme.goldAccent,
-                onTap: () => onTapCategory(
-                  'Burst Finish',
-                  '+2',
-                  'Burst',
-                  AppTheme.goldAccent,
-                  Icons.flare_rounded,
-                  summary.topBurst,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: _TopFinishLeaderCard(
+                  title: 'Top Burst',
+                  pointsBadge: '+2',
+                  unitLabel: 'Burst',
+                  leaderData: summary.topBurst,
+                  accentColor: AppTheme.goldAccent,
+                  onTap: () => onTapCategory(
+                    'Burst Finish',
+                    '+2',
+                    'Burst',
+                    AppTheme.goldAccent,
+                    Icons.flare_rounded,
+                    summary.topBurst,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _TopFinishLeaderCard(
-                title: 'Top Xtreme',
-                pointsBadge: '+3',
-                unitLabel: 'Xtreme',
-                leaderData: summary.topXtreme,
-                accentColor: AppTheme.neonOrange,
-                onTap: () => onTapCategory(
-                  'Xtreme Finish',
-                  '+3',
-                  'Xtreme',
-                  AppTheme.neonOrange,
-                  Icons.bolt_rounded,
-                  summary.topXtreme,
+              const SizedBox(width: 10),
+              Expanded(
+                child: _TopFinishLeaderCard(
+                  title: 'Top Xtreme',
+                  pointsBadge: '+3',
+                  unitLabel: 'Xtreme',
+                  leaderData: summary.topXtreme,
+                  accentColor: AppTheme.neonOrange,
+                  onTap: () => onTapCategory(
+                    'Xtreme Finish',
+                    '+3',
+                    'Xtreme',
+                    AppTheme.neonOrange,
+                    Icons.bolt_rounded,
+                    summary.topXtreme,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-class _TopFinishLeaderCard extends StatelessWidget {
+class _TopFinishLeaderCard extends StatefulWidget {
   final String title;
   final String pointsBadge;
   final String unitLabel;
@@ -1227,12 +1231,67 @@ class _TopFinishLeaderCard extends StatelessWidget {
     required this.onTap,
   });
 
+  @override
+  State<_TopFinishLeaderCard> createState() => _TopFinishLeaderCardState();
+}
+
+class _TopFinishLeaderCardState extends State<_TopFinishLeaderCard> {
+  Timer? _rotationTimer;
+  late final ValueNotifier<int> _currentIndexNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndexNotifier = ValueNotifier<int>(0);
+    _configureRotationTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TopFinishLeaderCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldKey = oldWidget.leaderData.concatenatedLeaderNames;
+    final newKey = widget.leaderData.concatenatedLeaderNames;
+    final oldCount = oldWidget.leaderData.tiedLeaders.length;
+    final newCount = widget.leaderData.tiedLeaders.length;
+
+    if (oldKey != newKey || oldCount != newCount) {
+      _currentIndexNotifier.value = 0;
+      _configureRotationTimer();
+    }
+  }
+
+  void _configureRotationTimer() {
+    _rotationTimer?.cancel();
+    _rotationTimer = null;
+
+    final tiedCount = widget.leaderData.tiedLeaders.length;
+    if (tiedCount > 1) {
+      _rotationTimer = Timer.periodic(
+        const Duration(seconds: 3),
+        (_) {
+          if (!mounted) return;
+          final count = widget.leaderData.tiedLeaders.length;
+          if (count <= 1) return;
+          _currentIndexNotifier.value =
+              (_currentIndexNotifier.value + 1) % count;
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotationTimer?.cancel();
+    _currentIndexNotifier.dispose();
+    super.dispose();
+  }
+
   String _shortBladeName(Beyblade bey) {
     final blade = bey.blade.trim();
     return blade.isNotEmpty ? blade : bey.name;
   }
 
-  Widget _buildCleanMiniImage(Beyblade bey, {double size = 34}) {
+  Widget _buildCleanMiniImage(Beyblade bey, {double size = 38}) {
     final photoPath = bey.imagePath;
     final hasPhoto = photoPath != null &&
         photoPath.trim().isNotEmpty &&
@@ -1255,96 +1314,47 @@ class _TopFinishLeaderCard extends StatelessWidget {
     );
   }
 
-  Widget _buildTiedLeadersImageStack(List<Beyblade> tiedLeaders) {
-    const double itemSize = 32;
-    const double offset = 17;
-    const int maxVisible = 3;
-
-    final visible = tiedLeaders.take(maxVisible).toList();
-    final overflowCount = tiedLeaders.length - visible.length;
-    final hasOverflow = overflowCount > 0;
-
-    final double totalWidth = itemSize +
-        ((visible.length - 1) * offset) +
-        (hasOverflow ? 24.0 : 0.0);
-
-    return SizedBox(
-      width: totalWidth,
-      height: itemSize,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.centerLeft,
-        children: <Widget>[
-          for (var i = 0; i < visible.length; i++)
-            Positioned(
-              left: i * offset,
-              child: _buildCleanMiniImage(visible[i], size: itemSize),
-            ),
-          if (hasOverflow)
-            Positioned(
-              left: (visible.length * offset) + 6,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: AppTheme.background,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: accentColor.withValues(alpha: 0.65),
-                    width: 1.1,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '+$overflowCount',
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final leader = leaderData.leader;
-    final hasData = leaderData.hasData && leader != null;
+    final leader = widget.leaderData.leader;
+    final hasData = widget.leaderData.hasData && leader != null;
+    final tiedLeaders = widget.leaderData.tiedLeaders.isNotEmpty
+        ? widget.leaderData.tiedLeaders
+        : (leader != null ? <Beyblade>[leader] : const <Beyblade>[]);
+    final hasTie = tiedLeaders.length > 1;
 
     return Material(
       color: AppTheme.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: hasData
-                  ? accentColor.withValues(alpha: 0.55)
+                  ? widget.accentColor.withValues(alpha: 0.55)
                   : AppTheme.borderSubtle,
               width: hasData ? 1.2 : 1.0,
             ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              // 1. Fila superior: Título + badge de puntos + flecha >
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   Flexible(
                     child: Text(
-                      title.toUpperCase(),
+                      widget.title.toUpperCase(),
                       style: TextStyle(
-                        color: accentColor,
-                        fontSize: 11,
+                        color: widget.accentColor,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,
                       ),
@@ -1357,18 +1367,18 @@ class _TopFinishLeaderCard extends StatelessWidget {
                     children: <Widget>[
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                          horizontal: 5.5,
+                          vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.16),
+                          color: widget.accentColor.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          pointsBadge,
+                          widget.pointsBadge,
                           style: TextStyle(
-                            color: accentColor,
-                            fontSize: 10,
+                            color: widget.accentColor,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -1376,152 +1386,122 @@ class _TopFinishLeaderCard extends StatelessWidget {
                       const SizedBox(width: 2),
                       Icon(
                         Icons.chevron_right_rounded,
-                        size: 16,
-                        color: accentColor.withValues(alpha: 0.8),
+                        size: 15,
+                        color: widget.accentColor.withValues(alpha: 0.8),
                       ),
                     ],
                   ),
                 ],
               ),
               const SizedBox(height: 10),
+              // 2. Cuerpo compacto horizontal (rotación suave cada 3s si hay empate)
               if (!hasData)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    'Sin datos',
-                    style: TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                const SizedBox(
+                  height: 38,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Sin datos',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 )
-              else if (leaderData.hasTie) ...<Widget>[
-                // Empate en 1º lugar: Stack horizontal compacto de mini-imágenes limpias + Empate (N)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: _buildTiedLeadersImageStack(
-                          leaderData.tiedLeaders,
-                        ),
+              else
+                ValueListenableBuilder<int>(
+                  valueListenable: _currentIndexNotifier,
+                  builder: (context, currentIdx, _) {
+                    final safeIdx = currentIdx.clamp(0, tiedLeaders.length - 1);
+                    final activeBey = tiedLeaders[safeIdx];
+
+                    return AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 400),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: child,
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.background,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(
-                          color: AppTheme.borderSubtle,
+                      child: Row(
+                        key: ValueKey<String>(
+                          '${activeBey.id ?? activeBey.name}_$safeIdx',
                         ),
-                      ),
-                      child: Text(
-                        'Empate (${leaderData.tiedCount})',
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                AutoScrollMarqueeWidget(
-                  contentKey: leaderData.concatenatedLeaderNames,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (var i = 0;
-                          i < leaderData.tiedLeaders.length;
-                          i++) ...<Widget>[
-                        if (i > 0)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 6),
-                            child: Text(
-                              '•',
-                              style: TextStyle(
-                                color: AppTheme.textMuted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        AppTheme.buildTypeIcon(
-                          leaderData.tiedLeaders[i].type,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _shortBladeName(leaderData.tiedLeaders[i]),
-                          style: const TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          maxLines: 1,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${leaderData.count} $unitLabel',
-                  style: TextStyle(
-                    color: accentColor,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w900,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    // Mini-imagen limpia del Beyblade líder (sin marco ni fondo)
-                    _buildCleanMiniImage(leader, size: 38),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          Text(
-                            _shortBladeName(leader),
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
+                          _buildCleanMiniImage(activeBey, size: 38),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  _shortBladeName(activeBey),
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: <Widget>[
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          '${widget.leaderData.count} ${widget.unitLabel}',
+                                          style: TextStyle(
+                                            color: widget.accentColor,
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w900,
+                                            height: 1.05,
+                                          ),
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                    ),
+                                    if (hasTie) ...<Widget>[
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 1.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.background,
+                                          borderRadius:
+                                              BorderRadius.circular(5),
+                                          border: Border.all(
+                                            color: AppTheme.borderSubtle,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${safeIdx + 1}/${tiedLeaders.length}',
+                                          style: const TextStyle(
+                                            color: AppTheme.textSecondary,
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${leaderData.count} $unitLabel',
-                            style: TextStyle(
-                              color: accentColor,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
             ],
           ),
