@@ -236,7 +236,7 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
 
   void setPlayerCount(int count, List<Beyblade> beyblades) {
     if (count != 2 && count != 3) return;
-    final nextTarget = count == 3 ? 7 : state.targetPoints;
+    final nextTarget = count == 3 ? 7 : 5;
     state = state.copyWith(
       playerCount: count,
       targetPoints: nextTarget,
