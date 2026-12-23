@@ -54,16 +54,35 @@ enum _BattleTimeCategory {
   const _BattleTimeCategory(this.label, this.icon, this.expandByDefault);
 }
 
+class _BattleSubGroup {
+  final String storageKey;
+  final String label;
+  final IconData icon;
+  final bool showDateInCard;
+  final List<BattleRecord> battles;
+
+  const _BattleSubGroup({
+    required this.storageKey,
+    required this.label,
+    required this.icon,
+    required this.showDateInCard,
+    required this.battles,
+  });
+}
+
 class _TimeCategoryBattleGroup {
   final _BattleTimeCategory category;
   final List<BattleRecord> battles;
+  final List<_BattleSubGroup> subGroups;
 
   const _TimeCategoryBattleGroup({
     required this.category,
     required this.battles,
+    this.subGroups = const <_BattleSubGroup>[],
   });
 
   bool get isToday => category == _BattleTimeCategory.today;
+  bool get hasSubGroups => subGroups.isNotEmpty;
   bool get showDateInCard =>
       category != _BattleTimeCategory.today &&
       category != _BattleTimeCategory.yesterday;
@@ -71,6 +90,36 @@ class _TimeCategoryBattleGroup {
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
+
+  static const List<String> _spanishMonthsShort = <String>[
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic',
+  ];
+
+  static const List<String> _spanishMonthsFull = <String>[
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ];
 
   Map<int, int> _computePerfectWinsMap(List<BattleRecord> battles) {
     final counts = <int, int>{};
@@ -131,6 +180,48 @@ class HistoryScreen extends ConsumerWidget {
     return sorted.take(3).toList();
   }
 
+  List<_BattleSubGroup> _buildDaySubGroups(List<BattleRecord> monthBattles) {
+    final byDay = <DateTime, List<BattleRecord>>{};
+    for (final battle in monthBattles) {
+      final localTs = battle.timestamp.toLocal();
+      final dayKey = DateTime(localTs.year, localTs.month, localTs.day);
+      byDay.putIfAbsent(dayKey, () => <BattleRecord>[]).add(battle);
+    }
+
+    final sortedDays = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+    return sortedDays.map((dayKey) {
+      final monthShort = _spanishMonthsShort[(dayKey.month - 1).clamp(0, 11)];
+      return _BattleSubGroup(
+        storageKey: 'sub_day_${dayKey.year}_${dayKey.month}_${dayKey.day}',
+        label: '${dayKey.day} $monthShort ${dayKey.year}',
+        icon: Icons.event_rounded,
+        showDateInCard: false,
+        battles: byDay[dayKey]!,
+      );
+    }).toList();
+  }
+
+  List<_BattleSubGroup> _buildMonthSubGroups(List<BattleRecord> yearBattles) {
+    final byMonth = <DateTime, List<BattleRecord>>{};
+    for (final battle in yearBattles) {
+      final localTs = battle.timestamp.toLocal();
+      final monthKey = DateTime(localTs.year, localTs.month, 1);
+      byMonth.putIfAbsent(monthKey, () => <BattleRecord>[]).add(battle);
+    }
+
+    final sortedMonths = byMonth.keys.toList()..sort((a, b) => b.compareTo(a));
+    return sortedMonths.map((monthKey) {
+      final monthFull = _spanishMonthsFull[(monthKey.month - 1).clamp(0, 11)];
+      return _BattleSubGroup(
+        storageKey: 'sub_month_${monthKey.year}_${monthKey.month}',
+        label: '$monthFull ${monthKey.year}',
+        icon: Icons.calendar_today_rounded,
+        showDateInCard: true,
+        battles: byMonth[monthKey]!,
+      );
+    }).toList();
+  }
+
   List<_TimeCategoryBattleGroup> _groupBattlesByTimeCategory(
     List<BattleRecord> battles,
   ) {
@@ -160,14 +251,29 @@ class HistoryScreen extends ConsumerWidget {
       }
     }
 
-    return <_TimeCategoryBattleGroup>[
-      for (final cat in _BattleTimeCategory.values)
-        if (buckets[cat]!.isNotEmpty)
-          _TimeCategoryBattleGroup(
-            category: cat,
-            battles: buckets[cat]!,
-          ),
-    ];
+    final result = <_TimeCategoryBattleGroup>[];
+    for (final cat in _BattleTimeCategory.values) {
+      final catBattles = buckets[cat]!;
+      if (catBattles.isEmpty) continue;
+
+      final List<_BattleSubGroup> subGroups;
+      if (cat == _BattleTimeCategory.thisMonth) {
+        subGroups = _buildDaySubGroups(catBattles);
+      } else if (cat == _BattleTimeCategory.thisYear) {
+        subGroups = _buildMonthSubGroups(catBattles);
+      } else {
+        subGroups = const <_BattleSubGroup>[];
+      }
+
+      result.add(
+        _TimeCategoryBattleGroup(
+          category: cat,
+          battles: catBattles,
+          subGroups: subGroups,
+        ),
+      );
+    }
+    return result;
   }
 
   Future<void> _showTop10FinishModal({
@@ -1597,13 +1703,113 @@ class _TimeCategoryBattleGroupTile extends StatelessWidget {
               const Icon(Icons.expand_more_rounded),
             ],
           ),
-          children: List<Widget>.generate(group.battles.length, (idx) {
-            final battle = group.battles[idx];
+          children: group.hasSubGroups
+              ? List<Widget>.generate(group.subGroups.length, (idx) {
+                  final subGroup = group.subGroups[idx];
+                  return Padding(
+                    padding: EdgeInsets.only(top: idx == 0 ? 4 : 8),
+                    child: _NestedBattleSubGroupTile(
+                      subGroup: subGroup,
+                      onDeleteBattle: onDeleteBattle,
+                    ),
+                  );
+                })
+              : List<Widget>.generate(group.battles.length, (idx) {
+                  final battle = group.battles[idx];
+                  return Padding(
+                    padding: EdgeInsets.only(top: idx == 0 ? 4 : 10),
+                    child: _BattleHistoryCard(
+                      battle: battle,
+                      showDate: group.showDateInCard,
+                      onDelete: battle.id == null
+                          ? null
+                          : () => onDeleteBattle(battle.id!),
+                    ),
+                  );
+                }),
+        ),
+      ),
+    );
+  }
+}
+
+class _NestedBattleSubGroupTile extends StatelessWidget {
+  final _BattleSubGroup subGroup;
+  final ValueChanged<int> onDeleteBattle;
+
+  const _NestedBattleSubGroupTile({
+    required this.subGroup,
+    required this.onDeleteBattle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.background.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: AppTheme.borderSubtle.withValues(alpha: 0.75),
+        ),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          dividerColor: Colors.transparent,
+        ),
+        child: ExpansionTile(
+          key: PageStorageKey<String>(subGroup.storageKey),
+          initiallyExpanded: false,
+          dense: true,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+          childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          iconColor: AppTheme.electricBlue,
+          collapsedIconColor: AppTheme.textMuted,
+          leading: Icon(
+            subGroup.icon,
+            size: 16,
+            color: AppTheme.textMuted,
+          ),
+          title: Text(
+            subGroup.label,
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Text(
+                  '${subGroup.battles.length} ${subGroup.battles.length == 1 ? "batalla" : "batallas"}',
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.expand_more_rounded, size: 19),
+            ],
+          ),
+          children: List<Widget>.generate(subGroup.battles.length, (idx) {
+            final battle = subGroup.battles[idx];
             return Padding(
-              padding: EdgeInsets.only(top: idx == 0 ? 4 : 10),
+              padding: EdgeInsets.only(top: idx == 0 ? 4 : 8),
               child: _BattleHistoryCard(
                 battle: battle,
-                showDate: group.showDateInCard,
+                showDate: subGroup.showDateInCard,
                 onDelete: battle.id == null
                     ? null
                     : () => onDeleteBattle(battle.id!),
