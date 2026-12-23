@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/beyblade.dart';
 import '../theme/app_theme.dart';
+import 'beyblade_image_dialog.dart';
 
 class BeybladeCard extends StatelessWidget {
   final Beyblade beyblade;
@@ -111,49 +112,52 @@ class BeybladeCard extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatar(Color accentColor) {
+  Widget _buildAvatar(BuildContext context, Color accentColor) {
     final path = beyblade.imagePath;
     final hasValidFile =
         path != null && path.trim().isNotEmpty && File(path).existsSync();
 
-    return Container(
-      width: 54,
-      height: 54,
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.75),
-          width: 1.5,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: accentColor.withValues(alpha: 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+    return GestureDetector(
+      onTap: () => showBeybladeImageDialog(context, beyblade),
+      child: Container(
+        width: 54,
+        height: 54,
+        decoration: BoxDecoration(
+          color: accentColor.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.75),
+            width: 1.5,
           ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hasValidFile
-          ? Image.file(
-              File(path),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Center(
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: accentColor.withValues(alpha: 0.25),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: hasValidFile
+            ? Image.file(
+                File(path),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Center(
+                  child: AppTheme.buildTypeIcon(
+                    beyblade.type,
+                    size: 26,
+                    color: accentColor,
+                  ),
+                ),
+              )
+            : Center(
                 child: AppTheme.buildTypeIcon(
                   beyblade.type,
                   size: 26,
                   color: accentColor,
                 ),
               ),
-            )
-          : Center(
-              child: AppTheme.buildTypeIcon(
-                beyblade.type,
-                size: 26,
-                color: accentColor,
-              ),
-            ),
+      ),
     );
   }
 
@@ -200,7 +204,7 @@ class BeybladeCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    _buildAvatar(beyAccent),
+                    _buildAvatar(context, beyAccent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

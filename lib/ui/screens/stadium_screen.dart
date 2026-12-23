@@ -236,8 +236,10 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
 
   void setPlayerCount(int count, List<Beyblade> beyblades) {
     if (count != 2 && count != 3) return;
+    final nextTarget = count == 3 ? 7 : state.targetPoints;
     state = state.copyWith(
       playerCount: count,
+      targetPoints: nextTarget,
       score1: 0,
       score2: 0,
       score3: 0,
@@ -261,6 +263,7 @@ class StadiumBattleNotifier extends Notifier<StadiumBattleState> {
 
     state = state.copyWith(
       playerCount: 3,
+      targetPoints: 7,
       threePlayerDecks: normalizedDecks,
       isThreePlayerConfigured: true,
       beyblade1Id: normalizedDecks[0].activeBeybladeId,
@@ -1043,30 +1046,23 @@ class StadiumScreen extends ConsumerWidget {
       appBar: AppBar(
         titleSpacing: 10,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             ClipRRect(
               borderRadius: BorderRadius.circular(7),
               child: Image.asset(
                 AppTheme.appLogoAsset,
-                width: 22,
-                height: 22,
+                width: 24,
+                height: 24,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Icon(
                   Icons.bolt_rounded,
                   color: AppTheme.neonOrange,
-                  size: 22,
+                  size: 24,
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            const Flexible(
-              child: Text(
-                'Estadio',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-            ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             _PlayerCountToggle(
               playerCount: battleState.playerCount,
               onChanged: (count) {
@@ -1966,38 +1962,45 @@ class _ThreePlayerDeckColumn extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               Tooltip(
-                message: currentBey.name,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: tileSize,
-                  height: tileSize,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: beyColor.withValues(alpha: 0.24),
-                    border: Border.all(
-                      color: beyColor,
-                      width: 2.2,
-                    ),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: beyColor.withValues(alpha: 0.45),
-                        blurRadius: 12,
+                message: count > 1
+                    ? '${currentBey.name} (toca para cambiar)'
+                    : currentBey.name,
+                child: GestureDetector(
+                  onTap: count > 1
+                      ? () => onSelectDeckSlot((safeActiveIdx + 1) % count)
+                      : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: tileSize,
+                    height: tileSize,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: beyColor.withValues(alpha: 0.24),
+                      border: Border.all(
+                        color: beyColor,
+                        width: 2.2,
                       ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: hasPhoto
-                      ? Image.file(
-                          File(currentBey.imagePath!),
-                          fit: BoxFit.cover,
-                        )
-                      : Center(
-                          child: AppTheme.buildTypeIcon(
-                            currentBey.type,
-                            size: isNarrow ? 34 : 42,
-                            color: beyColor,
-                          ),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: beyColor.withValues(alpha: 0.45),
+                          blurRadius: 12,
                         ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: hasPhoto
+                        ? Image.file(
+                            File(currentBey.imagePath!),
+                            fit: BoxFit.cover,
+                          )
+                        : Center(
+                            child: AppTheme.buildTypeIcon(
+                              currentBey.type,
+                              size: isNarrow ? 34 : 42,
+                              color: beyColor,
+                            ),
+                          ),
+                  ),
                 ),
               ),
               if (count > 1) ...<Widget>[

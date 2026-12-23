@@ -47,11 +47,20 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
     await showBeybladeFormModal(context, existing: existing);
   }
 
-  void _openBeybladeDetail(Beyblade beyblade) {
+  void _openBeybladeDetail(
+    List<Beyblade> visibleBeyblades,
+    int initialIndex,
+  ) {
+    if (visibleBeyblades.isEmpty) return;
+    final safeIndex = initialIndex.clamp(0, visibleBeyblades.length - 1);
     HapticFeedback.selectionClick();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BeybladeDetailScreen(initialBeyblade: beyblade),
+        builder: (_) => BeybladeDetailScreen(
+          initialBeyblade: visibleBeyblades[safeIndex],
+          beybladeList: visibleBeyblades,
+          initialIndex: safeIndex,
+        ),
       ),
     );
   }
@@ -553,7 +562,7 @@ class _GarageScreenState extends ConsumerState<GarageScreen> {
                         final bey = beyblades[index];
                         return BeybladeCard(
                           beyblade: bey,
-                          onTap: () => _openBeybladeDetail(bey),
+                          onTap: () => _openBeybladeDetail(beyblades, index),
                           onDelete: () => _confirmDelete(bey),
                         );
                       },

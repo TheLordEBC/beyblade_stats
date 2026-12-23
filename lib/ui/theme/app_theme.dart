@@ -193,6 +193,31 @@ class AppTheme {
       hex: '#F5F5F5',
       color: Color(0xFFF5F5F5),
     ),
+    BeyColorOption(
+      label: 'Azul Verdoso',
+      hex: '#0D9488',
+      color: Color(0xFF0D9488),
+    ),
+    BeyColorOption(
+      label: 'Violeta Real',
+      hex: '#6D28D9',
+      color: Color(0xFF6D28D9),
+    ),
+    BeyColorOption(
+      label: 'Rojo Carmesí',
+      hex: '#BE123C',
+      color: Color(0xFFBE123C),
+    ),
+    BeyColorOption(
+      label: 'Amarillo Verdoso',
+      hex: '#84CC16',
+      color: Color(0xFF84CC16),
+    ),
+    BeyColorOption(
+      label: 'Ámbar Oscuro',
+      hex: '#B45309',
+      color: Color(0xFFB45309),
+    ),
   ];
 
   static Color parseColorHex(String? hexString, {Color? fallback}) {

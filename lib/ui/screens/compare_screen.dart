@@ -9,6 +9,7 @@ import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/beyblade_image_dialog.dart';
 import 'stadium_screen.dart';
 
 enum CompareSyncMode {
@@ -1415,30 +1416,33 @@ class _CompareBeyHeaderCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: accentColor,
-                width: 1.8,
+          GestureDetector(
+            onTap: () => showBeybladeImageDialog(context, beyblade),
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: accentColor,
+                  width: 1.8,
+                ),
               ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: hasValidPhoto
-                ? Image.file(
-                    File(beyblade.imagePath!),
-                    fit: BoxFit.cover,
-                  )
-                : Center(
-                    child: AppTheme.buildTypeIcon(
-                      beyblade.type,
-                      size: 32,
-                      color: accentColor,
+              clipBehavior: Clip.antiAlias,
+              child: hasValidPhoto
+                  ? Image.file(
+                      File(beyblade.imagePath!),
+                      fit: BoxFit.cover,
+                    )
+                  : Center(
+                      child: AppTheme.buildTypeIcon(
+                        beyblade.type,
+                        size: 32,
+                        color: accentColor,
+                      ),
                     ),
-                  ),
+            ),
           ),
           const SizedBox(height: 10),
           Row(

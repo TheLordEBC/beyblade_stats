@@ -179,72 +179,91 @@ class HistoryScreen extends ConsumerWidget {
     required String pointsBadge,
     required String unitLabel,
     required Color accentColor,
+    required IconData categoryIcon,
     required FinishCategoryLeader leaderData,
   }) async {
     HapticFeedback.mediumImpact();
-    await showDialog<void>(
+    final maxCount = leaderData.count > 0 ? leaderData.count : 1;
+
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: AppTheme.surface,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-            side: BorderSide(
-              color: accentColor.withValues(alpha: 0.65),
-              width: 1.5,
-            ),
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(dialogContext).size.height * 0.76,
-              maxWidth: 460,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          minChildSize: 0.48,
+          maxChildSize: 0.92,
+          builder: (context, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppTheme.borderSubtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: <Widget>[
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(8),
+                          color: accentColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: accentColor.withValues(alpha: 0.55),
                           ),
                         ),
-                        child: Text(
-                          pointsBadge,
-                          style: TextStyle(
-                            color: accentColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                          ),
+                        child: Icon(
+                          categoryIcon,
+                          size: 19,
+                          color: accentColor,
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          'Top 10 • $categoryTitle',
-                          style: const TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Top 10 • $categoryTitle',
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              'Ranking de $unitLabel acumulados ($pointsBadge)',
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        onPressed: () => Navigator.of(sheetContext).pop(),
                         icon: const Icon(
                           Icons.close_rounded,
                           color: AppTheme.textSecondary,
@@ -254,49 +273,45 @@ class HistoryScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Ranking de Beyblades con más $unitLabel acumulados en batallas.',
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 12.5,
-                    ),
-                  ),
                   const SizedBox(height: 14),
                   if (leaderData.top10.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: AppTheme.background,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderSubtle),
-                      ),
-                      child: const Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            Icons.emoji_events_outlined,
-                            color: AppTheme.textMuted,
-                            size: 32,
+                    Expanded(
+                      child: Center(
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppTheme.background,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.borderSubtle),
                           ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Sin registros en esta categoría aún',
-                            style: TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            textAlign: TextAlign.center,
+                          child: const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.emoji_events_outlined,
+                                color: AppTheme.textMuted,
+                                size: 32,
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                'Sin registros en esta categoría aún',
+                                style: TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     )
                   else
-                    Flexible(
+                    Expanded(
                       child: ListView.separated(
-                        shrinkWrap: true,
+                        controller: scrollController,
                         itemCount: leaderData.top10.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
@@ -310,11 +325,16 @@ class HistoryScreen extends ConsumerWidget {
                                   : (rank == 3
                                       ? const Color(0xFFCD7F32)
                                       : AppTheme.textSecondary));
+                          final ratio = (entry.count / maxCount).clamp(0.0, 1.0);
+                          final photoPath = entry.beyblade.imagePath;
+                          final hasPhoto = photoPath != null &&
+                              photoPath.trim().isNotEmpty &&
+                              File(photoPath).existsSync();
 
                           return Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
-                              vertical: 10,
+                              vertical: 9,
                             ),
                             decoration: BoxDecoration(
                               color: AppTheme.background,
@@ -328,9 +348,8 @@ class HistoryScreen extends ConsumerWidget {
                             ),
                             child: Row(
                               children: <Widget>[
-                                Container(
-                                  width: 30,
-                                  alignment: Alignment.centerLeft,
+                                SizedBox(
+                                  width: 28,
                                   child: Text(
                                     '#$rank',
                                     style: TextStyle(
@@ -340,38 +359,72 @@ class HistoryScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                AppTheme.buildTypeIcon(
-                                  entry.beyblade.type,
-                                  size: 20,
+                                SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: hasPhoto
+                                      ? Image.file(
+                                          File(photoPath),
+                                          fit: BoxFit.contain,
+                                        )
+                                      : Center(
+                                          child: AppTheme.buildTypeIcon(
+                                            entry.beyblade.type,
+                                            size: 24,
+                                          ),
+                                        ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: AutoScrollMarqueeText(
-                                    text: entry.beyblade.name,
-                                    style: const TextStyle(
-                                      color: AppTheme.textPrimary,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: accentColor.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${entry.count} $unitLabel',
-                                    style: TextStyle(
-                                      color: accentColor,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Row(
+                                        children: <Widget>[
+                                          Expanded(
+                                            child: Text(
+                                              entry.beyblade.name,
+                                              style: const TextStyle(
+                                                color: AppTheme.textPrimary,
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '${entry.count} $unitLabel',
+                                            style: TextStyle(
+                                              color: accentColor,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 5),
+                                      ClipRRect(
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        child: LinearProgressIndicator(
+                                          value: ratio,
+                                          minHeight: 4,
+                                          backgroundColor: AppTheme.surface,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            isTop1
+                                                ? accentColor
+                                                : accentColor.withValues(
+                                                    alpha: 0.72,
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -382,8 +435,8 @@ class HistoryScreen extends ConsumerWidget {
                     ),
                 ],
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -588,13 +641,14 @@ class HistoryScreen extends ConsumerWidget {
                     const SizedBox(height: 10),
                     _TopFinishesGridSection(
                       summary: finishLeaders,
-                      onTapCategory: (title, badge, unit, color, data) {
+                      onTapCategory: (title, badge, unit, color, icon, data) {
                         _showTop10FinishModal(
                           context: context,
                           categoryTitle: title,
                           pointsBadge: badge,
                           unitLabel: unit,
                           accentColor: color,
+                          categoryIcon: icon,
                           leaderData: data,
                         );
                       },
@@ -1055,6 +1109,7 @@ typedef _OnTapFinishCategory = void Function(
   String pointsBadge,
   String unitLabel,
   Color accentColor,
+  IconData categoryIcon,
   FinishCategoryLeader leaderData,
 );
 
@@ -1083,10 +1138,11 @@ class _TopFinishesGridSection extends StatelessWidget {
                 leaderData: summary.topSpin,
                 accentColor: AppTheme.emeraldGreen,
                 onTap: () => onTapCategory(
-                  'Top Spin Finish',
+                  'Spin Finish',
                   '+1',
                   'Spin',
                   AppTheme.emeraldGreen,
+                  Icons.cyclone_rounded,
                   summary.topSpin,
                 ),
               ),
@@ -1098,12 +1154,13 @@ class _TopFinishesGridSection extends StatelessWidget {
                 pointsBadge: '+2',
                 unitLabel: 'Over',
                 leaderData: summary.topOver,
-                accentColor: AppTheme.electricBlue,
+                accentColor: const Color(0xFF06B6D4),
                 onTap: () => onTapCategory(
-                  'Top Over Finish',
+                  'Over Finish',
                   '+2',
                   'Over',
-                  AppTheme.electricBlue,
+                  const Color(0xFF06B6D4),
+                  Icons.logout_rounded,
                   summary.topOver,
                 ),
               ),
@@ -1122,10 +1179,11 @@ class _TopFinishesGridSection extends StatelessWidget {
                 leaderData: summary.topBurst,
                 accentColor: AppTheme.goldAccent,
                 onTap: () => onTapCategory(
-                  'Top Burst Finish',
+                  'Burst Finish',
                   '+2',
                   'Burst',
                   AppTheme.goldAccent,
+                  Icons.flare_rounded,
                   summary.topBurst,
                 ),
               ),
@@ -1139,10 +1197,11 @@ class _TopFinishesGridSection extends StatelessWidget {
                 leaderData: summary.topXtreme,
                 accentColor: AppTheme.neonOrange,
                 onTap: () => onTapCategory(
-                  'Top Xtreme Finish',
+                  'Xtreme Finish',
                   '+3',
                   'Xtreme',
                   AppTheme.neonOrange,
+                  Icons.bolt_rounded,
                   summary.topXtreme,
                 ),
               ),
@@ -1171,10 +1230,19 @@ class _TopFinishLeaderCard extends StatelessWidget {
     required this.onTap,
   });
 
+  String _shortBladeName(Beyblade bey) {
+    final blade = bey.blade.trim();
+    return blade.isNotEmpty ? blade : bey.name;
+  }
+
   @override
   Widget build(BuildContext context) {
     final leader = leaderData.leader;
     final hasData = leaderData.hasData && leader != null;
+    final photoPath = leader?.imagePath;
+    final hasPhoto = photoPath != null &&
+        photoPath.trim().isNotEmpty &&
+        File(photoPath).existsSync();
 
     return Material(
       color: AppTheme.surface,
@@ -1257,101 +1325,132 @@ class _TopFinishLeaderCard extends StatelessWidget {
                     ),
                   ),
                 )
-              else ...<Widget>[
-                if (leaderData.hasTie)
-                  AutoScrollMarqueeWidget(
-                    contentKey: leaderData.concatenatedLeaderNames,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        for (var i = 0;
-                            i < leaderData.tiedLeaders.length;
-                            i++) ...<Widget>[
-                          if (i > 0)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 8),
-                              child: Text(
-                                '•',
-                                style: TextStyle(
-                                  color: AppTheme.textMuted,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    // Mini-imagen limpia del Beyblade líder (sin marco ni fondo)
+                    SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: hasPhoto
+                          ? Image.file(
+                              File(photoPath),
+                              fit: BoxFit.contain,
+                            )
+                          : Center(
+                              child: AppTheme.buildTypeIcon(
+                                leader.type,
+                                size: 28,
                               ),
                             ),
-                          AppTheme.buildTypeIcon(
-                            leaderData.tiedLeaders[i].type,
-                            size: 17,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            leaderData.tiedLeaders[i].name,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (leaderData.hasTie)
+                            AutoScrollMarqueeWidget(
+                              contentKey: leaderData.concatenatedLeaderNames,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  for (var i = 0;
+                                      i < leaderData.tiedLeaders.length;
+                                      i++) ...<Widget>[
+                                    if (i > 0)
+                                      const Padding(
+                                        padding:
+                                            EdgeInsets.symmetric(horizontal: 6),
+                                        child: Text(
+                                          '•',
+                                          style: TextStyle(
+                                            color: AppTheme.textMuted,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    AppTheme.buildTypeIcon(
+                                      leaderData.tiedLeaders[i].type,
+                                      size: 14,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      _shortBladeName(
+                                        leaderData.tiedLeaders[i],
+                                      ),
+                                      style: const TextStyle(
+                                        color: AppTheme.textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                      maxLines: 1,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            )
+                          else
+                            Text(
+                              _shortBladeName(leader),
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  '${leaderData.count} $unitLabel',
+                                  style: TextStyle(
+                                    color: accentColor,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (leaderData.hasTie) ...<Widget>[
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.background,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: AppTheme.borderSubtle,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Empate (${leaderData.tiedCount})',
+                                    style: const TextStyle(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
-                      ],
-                    ),
-                  )
-                else
-                  Row(
-                    children: <Widget>[
-                      AppTheme.buildTypeIcon(
-                        leader.type,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: AutoScrollMarqueeText(
-                          text: leader.name,
-                          style: const TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(
-                      '${leaderData.count} $unitLabel',
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    if (leaderData.hasTie)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.background,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: AppTheme.borderSubtle),
-                        ),
-                        child: Text(
-                          'Empate (${leaderData.tiedCount})',
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
-              ],
             ],
           ),
         ),

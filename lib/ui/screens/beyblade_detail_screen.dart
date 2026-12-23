@@ -9,31 +9,130 @@ import '../../models/battle_record.dart';
 import '../../models/beyblade.dart';
 import '../../providers/beyblade_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/beyblade_image_dialog.dart';
 import 'garage_screen.dart';
 
-class BeybladeDetailScreen extends ConsumerWidget {
+class BeybladeDetailScreen extends ConsumerStatefulWidget {
   final Beyblade initialBeyblade;
+  final List<Beyblade>? beybladeList;
+  final int initialIndex;
 
   const BeybladeDetailScreen({
     super.key,
     required this.initialBeyblade,
+    this.beybladeList,
+    this.initialIndex = 0,
   });
 
-  Beyblade _resolveCurrentBeyblade(List<Beyblade>? allBeyblades) {
-    final targetId = initialBeyblade.id;
-    if (allBeyblades == null || targetId == null) return initialBeyblade;
-    for (final bey in allBeyblades) {
-      if (bey.id == targetId) return bey;
-    }
-    return initialBeyblade;
+  @override
+  ConsumerState<BeybladeDetailScreen> createState() =>
+      _BeybladeDetailScreenState();
+}
+
+class _BeybladeDetailScreenState extends ConsumerState<BeybladeDetailScreen> {
+  late final PageController _pageController;
+  late final ValueNotifier<int> _currentPageIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    final total = widget.beybladeList?.length ?? 1;
+    final safeStart = total > 0 ? widget.initialIndex.clamp(0, total - 1) : 0;
+    _pageController = PageController(initialPage: safeStart);
+    _currentPageIndex = ValueNotifier<int>(safeStart);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _pageController.dispose();
+    _currentPageIndex.dispose();
+    super.dispose();
+  }
+
+  Beyblade _resolveLatest(Beyblade snapshot, List<Beyblade>? allBeyblades) {
+    final targetId = snapshot.id;
+    if (allBeyblades == null || targetId == null) return snapshot;
+    for (final bey in allBeyblades) {
+      if (bey.id == targetId) return bey;
+    }
+    return snapshot;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final beybladesAsync = ref.watch(beybladeListProvider);
     final battlesAsync = ref.watch(battleHistoryProvider);
+    final allLiveBeyblades = beybladesAsync.valueOrNull;
+    final allBattles = battlesAsync.valueOrNull ?? const <BattleRecord>[];
 
-    final beyblade = _resolveCurrentBeyblade(beybladesAsync.valueOrNull);
+    final sourceList =
+        (widget.beybladeList != null && widget.beybladeList!.isNotEmpty)
+            ? widget.beybladeList!
+            : <Beyblade>[widget.initialBeyblade];
+
+    final resolvedList = sourceList
+        .map((snapshot) => _resolveLatest(snapshot, allLiveBeyblades))
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Perfil del Beyblade'),
+        actions: <Widget>[
+          ValueListenableBuilder<int>(
+            valueListenable: _currentPageIndex,
+            builder: (context, pageIdx, _) {
+              final safeIdx = resolvedList.isEmpty
+                  ? 0
+                  : pageIdx.clamp(0, resolvedList.length - 1);
+              final currentBey = resolvedList[safeIdx];
+              return IconButton(
+                onPressed: () => showBeybladeFormModal(
+                  context,
+                  existing: currentBey,
+                ),
+                icon: const Icon(
+                  Icons.edit_rounded,
+                  color: AppTheme.electricBlue,
+                ),
+                tooltip: 'Editar Beyblade',
+              );
+            },
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: SafeArea(
+        child: PageView.builder(
+          controller: _pageController,
+          scrollDirection: Axis.horizontal,
+          itemCount: resolvedList.length,
+          onPageChanged: (index) {
+            HapticFeedback.selectionClick();
+            _currentPageIndex.value = index;
+          },
+          itemBuilder: (context, pageIndex) {
+            return _BeybladeProfileBody(
+              beyblade: resolvedList[pageIndex],
+              allBattles: allBattles,
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _BeybladeProfileBody extends ConsumerWidget {
+  final Beyblade beyblade;
+  final List<BattleRecord> allBattles;
+
+  const _BeybladeProfileBody({
+    required this.beyblade,
+    required this.allBattles,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final beyAccent = AppTheme.accentForBeyblade(beyblade);
     final typeColor = AppTheme.colorForType(beyblade.type);
     final bladeTypeColor = AppTheme.colorForType(beyblade.bladeType);
@@ -44,7 +143,6 @@ class BeybladeDetailScreen extends ConsumerWidget {
         beyblade.imagePath!.trim().isNotEmpty &&
         File(beyblade.imagePath!).existsSync();
 
-    final allBattles = battlesAsync.valueOrNull ?? const <BattleRecord>[];
     final beyId = beyblade.id;
     final ownBattles = beyId == null
         ? const <BattleRecord>[]
@@ -57,26 +155,7 @@ class BeybladeDetailScreen extends ConsumerWidget {
       }
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Perfil del Beyblade'),
-        actions: <Widget>[
-          IconButton(
-            onPressed: () => showBeybladeFormModal(
-              context,
-              existing: beyblade,
-            ),
-            icon: const Icon(
-              Icons.edit_rounded,
-              color: AppTheme.electricBlue,
-            ),
-            tooltip: 'Editar Beyblade',
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
+    return LayoutBuilder(
           builder: (context, constraints) {
             final isCompact = constraints.maxWidth < 380;
             final horizontalPad = isCompact ? 14.0 : 20.0;
@@ -120,29 +199,35 @@ class BeybladeDetailScreen extends ConsumerWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Container(
-                          width: 78,
-                          height: 78,
-                          decoration: BoxDecoration(
-                            color: beyAccent.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: beyAccent,
-                              width: 2,
-                            ),
+                        GestureDetector(
+                          onTap: () => showBeybladeImageDialog(
+                            context,
+                            beyblade,
                           ),
-                          clipBehavior: Clip.antiAlias,
-                          child: hasValidPhoto
-                              ? Image.file(
-                                  File(beyblade.imagePath!),
-                                  fit: BoxFit.cover,
-                                )
-                              : Center(
-                                  child: AppTheme.buildTypeIcon(
-                                    beyblade.type,
-                                    size: 40,
+                          child: Container(
+                            width: 78,
+                            height: 78,
+                            decoration: BoxDecoration(
+                              color: beyAccent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: beyAccent,
+                                width: 2,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: hasValidPhoto
+                                ? Image.file(
+                                    File(beyblade.imagePath!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : Center(
+                                    child: AppTheme.buildTypeIcon(
+                                      beyblade.type,
+                                      size: 40,
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -629,8 +714,6 @@ class BeybladeDetailScreen extends ConsumerWidget {
       ),
       );
       },
-      ),
-      ),
     );
   }
 }
