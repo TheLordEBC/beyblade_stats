@@ -1,6 +1,6 @@
 # Beyblade Stats
 
-Aplicación móvil desarrollada en **Flutter** para la gestión competitiva de colecciones, registro de combates en tiempo real y análisis estadístico detallado de **Beyblade X**.
+Aplicación móvil desarrollada en **Flutter** para el seguimiento competitivo de batallas, gestión de colecciones, estadísticas detalladas y torneos de **Beyblade X**.
 
 Diseñada con **Material 3** en modo oscuro profundo (`#0B0E14`), acentos en azul eléctrico y naranja neón, respuesta háptica en acciones de combate y arquitectura reactiva con almacenamiento 100% local en SQLite.
 
@@ -8,40 +8,49 @@ Diseñada con **Material 3** en modo oscuro profundo (`#0B0E14`), acentos en azu
 
 ## Características Principales
 
-- **Estadio de Combate (2P y 3P)**:
-  - Pantalla de inicio enfocada en partidas rápidas con meta de puntos configurable (`3P`, `4P`, **`5P` por defecto**, `7P`).
-  - Modo clásico **2 Jugadores (`2J`)** y modo **3 Jugadores (`3J`)**.
-  - Botones táctiles amplios con vibración háptica (`HapticFeedback`) para los 4 finales oficiales de Beyblade X:
-    - **Spin Finish (`+1`)**
-    - **Over Finish (`+2`)**
-    - **Burst Finish (`+2`)**
-    - **Xtreme Finish (`+3`)**
-  - Selectores visuales de Avatar / Bestia Bit, botón compacto de **Intercambiar lados / Rotar posiciones**, botón **Deshacer último punto**, **Reiniciar marcador** y diálogo automático de victoria al alcanzar la meta.
+### Estadio de Combate (2J y 3J)
+- **Cabecera limpia y compacta**: Logo de la app junto al selector de modo **`2J` / `3J`**, botón contextual (intercambiar lados en 2J o configurar equipos en 3J) y selector rápido de meta de puntos (`3P`, `4P`, `5P`, `7P`).
+- **Modo 2 Jugadores (`2J` • 1v1)**:
+  - Meta seleccionada por defecto en **`5P`** (se restablece automáticamente a `5P` al volver desde `3J`, con posibilidad de cambiarla manualmente a `3P`, `4P`, `5P` o `7P`).
+  - Selectores superiores con **mini-medallas de logros** en el extremo derecho para los campeones actuales de cada tipo de finish (Spin, Over, Burst, Xtreme).
+  - Jerarquía centrada con nombre del Blade arriba (`AutoScrollMarqueeText`) y piezas secundarias (`Ratchet • Bit`) abajo.
+  - Botones táctiles amplios con vibración háptica (`HapticFeedback`) para los 4 finales oficiales: **Spin (`+1`)**, **Over (`+2`)**, **Burst (`+2`)** y **Xtreme (`+3`)**, además de **Deshacer**, **Reiniciar** e **Intercambiar lados**.
+- **Modo 3 Jugadores (`3J` • Deck 3v3v3)**:
+  - **Meta por defecto de `7P`** al cambiar a modo `3J` o al iniciar una partida desde la configuración (manteniendo `3P`, `4P`, `5P` y `7P` disponibles).
+  - **Modal de Configuración Pre-Partida 3J**: Inicia con espacios vacíos, slots progresivos de **1 a 4 Beyblades por jugador** (validando que los 3 jugadores tengan la misma cantidad), **sin duplicados globales** entre jugadores, nombres editables por jugador y botón **Aleatorio** general para rellenar los 3 equipos al instante.
+  - **Colores fijos por jugador**: **Verde (`#22C55E`)** para Jugador 1, **Azul (`#3B82F6`)** para Jugador 2 y **Rojo (`#EF4444`)** para Jugador 3 en el borde de la columna, el nombre y el marcador, reservando el color dinámico propio de cada Beyblade exclusivamente para su recuadro activo.
+  - **Carrusel de Beyblade activo**: Muestra un único cuadro grande del Beyblade en turno; cuando el mazo tiene 2, 3 o 4 Beyblades, permite cambiar tocando directamente la imagen del Beyblade (navegación circular) o usando las flechas `< >` con indicadores de puntos debajo.
+  - **Registro de 1 sola partida completa al alcanzar la meta (Regla de Equipo — Opción A)**: Durante la partida cada finish se acumula asociado al Beyblade activo; al llegar a la meta se guarda un único registro en el historial con la meta, los 3 jugadores, sus puntajes finales reales y sus mazos completos. Todos los Beyblades del equipo ganador suman **+1 Victoria**, todos los de los 2 equipos perdedores suman **+1 Derrota**, cada finish individual se acredita únicamente al Beyblade específico que lo consiguió y solo cuenta como **Victoria Perfecta (`#FFD700`)** si el ganador deja a ambos equipos rivales en `0 pts`.
 
-- **Garaje de Beyblade X**:
-  - Generación automática del nombre oficial en mayúsculas con nomenclatura estándar (`BLADE RATCHETBIT`, ej. `DRANSWORD 7-55T`).
-  - Soporte para líneas oficiales (**BX**, **UX**, **CX**), **Sentido de Giro** (`Derecha (R)` / `Izquierda (L)`), separación de **Tipo de Lámina** y **Tipo de Punta** (sincronizados por defecto con opción de ajuste manual), paleta de 19 colores (clásicos y neón de alto contraste) y fotografía local desde cámara o galería.
-  - Captura híbrida de estadísticas (`0–100`) mediante **Slider + botones `-`/`+` + teclado numérico** para Lámina (Ataque, Defensa, Resistencia), Trinquete (formateo automático `X-XX` con cálculo automático de Altura) y Piñón (Ataque, Defensa, Resistencia, Propulsión/Dash y Explosión/Burst).
-  - Buscador instantáneo en mayúsculas y filtros por tipo con iconos oficiales en transparencia real.
+### Garaje y Perfil Individual
+- **Registro y edición con nomenclatura oficial**: Generación automática del nombre (`BLADE RATCHETBIT`), líneas **BX / UX / CX**, **Sentido de Giro** (`R` / `L`) y fotografía local desde cámara o galería.
+- **Selector maestro de "Tipo de Bey"**: Sincroniza por defecto el **Tipo de Lámina (`bladeType`)** y el **Tipo de Punta (`bitType`)**, permitiendo editarlos luego de forma independiente y guardando los 3 tipos por separado en SQLite para combos híbridos.
+- **Paleta de colores ampliada y organizada por familias cromáticas**: 21 tonos agrupados en secuencia visual continua (**Rojos/Rosas → Naranjas/Amarillos/Ámbar → Verdes/Azul Verdoso → Azules/Cian → Morados/Violetas → Blanco Hielo**), eliminando tonos negros/carbón y manteniendo compatibilidad segura con Beyblades guardados previamente.
+- **Filtros con contador dinámico**: Buscador instantáneo en mayúsculas y chips de filtro con conteo en vivo (`Todos (N)`, `Ataque (N)`, `Defensa (N)`, `Resistencia (N)`, `Equilibrio (N)`).
+- **Vista ampliada de imagen**: Al tocar la imagen del Beyblade en las tarjetas del Garaje o en su perfil se abre un diálogo con fondo oscuro semitransparente e `InteractiveViewer` (`BoxFit.contain`) para hacer zoom y ver el nombre del Beyblade.
+- **Navegación con swipe horizontal entre perfiles**: Al abrir un Beyblade desde el Garaje, puedes deslizar a la izquierda o derecha (`PageView.builder`) para pasar directamente al perfil anterior o siguiente de la lista filtrada sin botones adicionales, manteniendo el botón de **Editar** sincronizado con el perfil visible.
+- **Perfil Individual con historial compacto y modal filtrable**: Desglose de Win Rate y contadores de finishes (íconos unificados con el Estadio), resumen de las últimas 4 batallas y botón **"Ver historial completo (N)"** que abre un `ModalBottomSheet` con filtros rápidos (**Todas**, **Victorias**, **Derrotas** y **Perfectas**), resaltando en **Dorado (`#FFD700`)** las victorias perfectas y sus finishes.
 
-- **Perfil Individual del Beyblade**:
-  - Vista de detalle en modo lectura al tocar cualquier tarjeta del Garaje o del Podio, con botón de edición directa en el encabezado.
-  - Desglose de rendimiento real: batallas ganadas/jugadas, porcentaje de **Win Rate** y contadores acumulados de **Spin**, **Over**, **Burst** y **Xtreme Finish**.
-  - Historial propio del Beyblade con resaltado dorado y etiqueta **`VICTORIA PERFECTA`** cuando gana dejando a su(s) rival(es) en `0` puntos.
+### Comparador (Head-to-Head)
+- **Doble modo (`Estadio` vs `Libre`)**: Se inicia sincronizado en tiempo real con los Beyblades del Estadio (y se restablece al modo `Estadio` al volver a la pestaña) o permite comparar manualmente cualquier par del Garaje en modo `Libre`.
+- **Desglose preciso de piezas híbridas**: Muestra el tipo general (`type`) en el encabezado y los íconos/colores independientes de `bladeType` y `bitType` en las filas de piezas.
+- **Enfrentamiento Directo 1v1 (excluyendo 3J)**: Tanto las estadísticas Head-to-Head como el modal **Ver combates** filtran exclusivamente batallas 1v1 (`modo 2J`) para preservar la integridad estadística del duelo directo, con resaltado dorado en victorias perfectas.
+- **Vista ampliada de imagen**: Toca la imagen de cualquiera de los dos Beyblades comparados para inspeccionarla en grande con zoom.
+- **Comparativa cara a cara**: Barras enfrentadas en Ataque Total, Defensa Total, Resistencia Total, Altura del Trinquete, Propulsión (Dash), Explosión (Burst) y Win Rate General.
 
-- **Ranking e Historial**:
-  - **Podio Olímpico Escalonado (Top 3)**: 1º Oro (centro), 2º Plata (izquierda) y 3º Bronce (derecha), ordenable por **Mejor Win Rate**, **Más Ataque**, **Más Defensa** y **Más Resistencia**, con acceso directo al perfil de cada Beyblade.
-  - **Líderes por Tipo de Finish (Top Finishes)**: cuadrícula `2x2` en tiempo real (**Top Spin**, **Top Over**, **Top Burst**, **Top Xtreme**) con texto en movimiento continuo (*marquee*) para nombres largos o empates y ventana modal **Top 10** al tocar cada tarjeta.
-  - **Historial Agrupado por Días**: secciones colapsables (`ExpansionTile`) con únicamente el día actual desplegado por defecto, resaltado uniforme para ganadores, dorado en **Victoria Perfecta** y recálculo transaccional automático de estadísticas al eliminar cualquier batalla.
+### Ranking e Historial
+- **Podio Olímpico (Top 3) con imágenes protagonistas**: Tarjetas escalonadas (`#2` Plata, `#1` Oro más alta y ancha, `#3` Bronce) con la imagen limpia del Beyblade en grande (`BoxFit.contain`, sin marco ni fondo de color) como protagonista central, ordenable por **Mejor Win Rate**, **Victorias Perfectas**, **Más Ataque**, **Más Defensa** y **Más Resistencia**, con acceso directo al perfil al tocar cada tarjeta.
+- **Líderes por Tipo de Finish (`TOP SPIN`, `TOP OVER`, `TOP BURST`, `TOP XTREME`)**:
+  - Tarjetas compactas de altura uniforme con imagen limpia a la izquierda, nombre corto del Blade y contador a la derecha.
+  - **Rotación automática suave en empates**: Cuando hay 2 o más Beyblades empatados en 1º lugar, cada tarjeta rota automáticamente cada 3 segundos con `AnimatedSwitcher` (`FadeTransition`) mostrando la imagen, el nombre corto y un badge compacto `1/N`.
+  - **ModalBottomSheet Top 10**: Al tocar cualquier tarjeta se abre el ranking `#1` al `#10` de esa categoría con imagen limpia de cada Beyblade, nombre completo, total acumulado y mini barra de progreso relativa al `#1`.
+- **Historial Agrupado Temporalmente**:
+  - Organizado en 5 categorías principales (mostrando solo las que tengan batallas): **Hoy** (abierta por defecto), **Ayer**, **Este mes** (sub-agrupada en acordeones colapsables por día), **Este año** (sub-agrupada en acordeones colapsables por mes) y **Años anteriores**.
+  - **Tarjetas 3J enriquecidas**: Muestran la hora, badge de meta (`3J • Meta 7P`), jugador ganador (dorado en Victoria Perfecta) y 3 columnas con color fijo (Verde/Azul/Rojo), puntaje final real y lista vertical de los Beyblades de cada equipo.
 
-- **Comparador Head-to-Head**:
-  - Doble modo: **Estadio** (activo por defecto y sincronizado en tiempo real con los combatientes actuales del Estadio; se restablece al entrar a la pestaña) y **Libre** (para comparar cualquier par del Garaje).
-  - Tarjeta interactiva de **Enfrentamiento Directo (Head-to-Head)** con porcentaje de Win Rate entre ambos y ventana modal con el listado completo de sus combates y finishes.
-  - Barras comparativas cara a cara en Ataque Total, Defensa Total, Resistencia Total, Altura del Trinquete, Propulsión (Dash), Explosión (Burst) y Win Rate General.
-
-- **Respaldos Portables JSON con Imágenes**:
-  - Exportación completa de la base de datos (`beyblades`, `battles` y sus finishes) junto con las fotografías personalizadas codificadas en **Base64** (`imageBase64` + `imageExt`), listas para compartir por WhatsApp, Google Drive o correo.
-  - Importación validada con diálogo de confirmación y reconstrucción automática de las imágenes en almacenamiento persistente (`beyblade_images/`), manteniendo compatibilidad con respaldos antiguos sin imágenes.
+### Respaldos Portables JSON con Imágenes
+- Exportación completa (`beyblades`, `battles`, equipos 3J, finishes e imágenes personalizadas en **Base64**) lista para compartir por WhatsApp, Drive o correo.
+- Importación validada con confirmación, reconstrucción automática de imágenes en `beyblade_images/` y retrocompatibilidad con respaldos anteriores.
 
 ---
 
@@ -52,9 +61,9 @@ Diseñada con **Material 3** en modo oscuro profundo (`#0B0E14`), acentos en azu
 | **Flutter SDK** | Material 3 (`sdk: flutter`) | Framework UI multiplataforma con modo oscuro y diseño responsivo. |
 | **Dart SDK** | `^3.9.2` | Lenguaje con tipado estricto (cero `dynamic`), modelos inmutables y `dart:convert` (`base64Encode` / `base64Decode`). |
 | **`flutter_riverpod`** | `^2.6.1` | Gestión de estado reactiva (`Notifier`, `AsyncNotifier`, `Provider`). |
-| **`sqflite`** | `^2.4.1` | Base de datos relacional SQLite local con migraciones automáticas (`v1`–`v7`) y transacciones seguras. |
+| **`sqflite`** | `^2.4.1` | Base de datos relacional SQLite local con migraciones automáticas (`v1`–`v9`) y transacciones seguras. |
 | **`path`** | `^1.9.0` | Construcción multiplataforma de rutas para SQLite y archivos de respaldo. |
-| **`intl`** | `^0.20.2` | Formateo de fechas y marcas de tiempo en el historial y nombres de archivos de respaldo. |
+| **`intl`** | `^0.20.2` | Formateo de fechas, horas y nombres de archivos de respaldo. |
 | **`image_picker`** | `^1.2.2` | Captura y selección de fotografías personalizadas (Avatar / Bestia Bit) desde cámara o galería. |
 | **`path_provider`** | `^2.1.5` | Acceso a directorios temporales (exportación) y persistentes de documentos (`beyblade_images/`). |
 | **`share_plus`** | `^10.1.4` | Compartición nativa del archivo `.json` de respaldo hacia otras apps del dispositivo. |
@@ -67,67 +76,36 @@ Diseñada con **Material 3** en modo oscuro profundo (`#0B0E14`), acentos en azu
 
 ## Arquitectura y Estructura del Proyecto
 
-El proyecto sigue una separación clara entre modelos inmutables, capa de persistencia SQLite aislada, lógica de estado en Riverpod, servicios auxiliares y presentación en Flutter:
+El proyecto separa modelos inmutables, persistencia SQLite, estado en Riverpod, servicios y presentación en Flutter:
 
 ```text
 lib/
 ├── main.dart                               # Punto de entrada, ProviderScope y NavigationBar (Estadio, Garaje, Comparar, Ranking)
 ├── models/
-│   ├── beyblade.dart                       # Enums (BeybladeType, BeybladeLine, SpinDirection) y modelo inmutable Beyblade
-│   └── battle_record.dart                  # Modelo BattleRecord (2P/3P) y PlayerFinishBreakdown por jugador
+│   ├── beyblade.dart                       # Enums (BeybladeType, BeybladeLine, SpinDirection) y modelo Beyblade (type, bladeType, bitType)
+│   └── battle_record.dart                  # Modelo BattleRecord (2J/3J, equipos, meta, finishes individuales) y PlayerFinishBreakdown
 ├── data/
 │   └── database/
-│       └── database_helper.dart            # Singleton SQLite (beyblade_stats.db v7), CRUD, migraciones y recálculo transaccional
+│       └── database_helper.dart            # Singleton SQLite (beyblade_stats.db v9), CRUD, migraciones y recálculo por equipo (Opción A)
 ├── providers/
 │   └── beyblade_providers.dart             # AsyncNotifiers de Garaje/Historial, filtros, Top Finishes y BackupService provider
 ├── services/
-│   └── backup_service.dart                 # Exportación e importación JSON con validación estricta e imágenes en Base64
+│   └── backup_service.dart                 # Exportación e importación JSON (v9) con validación estricta e imágenes en Base64
 └── ui/
     ├── theme/
-    │   └── app_theme.dart                  # Tema oscuro Material 3, paleta de 19 colores, UpperCaseTextFormatter y RatchetFormatter
+    │   └── app_theme.dart                  # Tema oscuro Material 3, paleta cromática de 21 colores, UpperCaseTextFormatter y RatchetFormatter
     ├── screens/
-    │   ├── stadium_screen.dart             # Marcador en vivo (2P/3P), selectores de Bestia Bit, finishes y diálogo de victoria
-    │   ├── garage_screen.dart              # Lista filtrable, modal de registro/edición híbrido y menú de Respaldos JSON
-    │   ├── beyblade_detail_screen.dart     # Perfil individual del Beyblade, contadores de finishes e historial propio
-    │   ├── compare_screen.dart             # Comparador Estadio/Libre, barras enfrentadas y modal de combates Head-to-Head
-    │   └── history_screen.dart             # Pestaña Ranking: Podio Olímpico Top 3, Top Finishes (modal Top 10) e historial por día
+    │   ├── stadium_screen.dart             # Marcador 2J/3J (Deck 3v3v3), modal de precarga 3J, carrusel de Beys y medallas de campeones
+    │   ├── garage_screen.dart              # Lista filtrable con contadores, modal crear/editar con Tipo maestro y menú de Respaldos JSON
+    │   ├── beyblade_detail_screen.dart     # Perfil individual con PageView horizontal, zoom de imagen y modal de historial con filtros
+    │   ├── compare_screen.dart             # Comparador Estadio/Libre, H2H exclusivo 1v1 (sin 3J), barras enfrentadas y zoom de imagen
+    │   └── history_screen.dart             # Pestaña Ranking: Podio Olímpico limpio, Top Finishes rotativos (Top 10) e historial temporal anidado
     └── widgets/
-        ├── beyblade_card.dart              # Tarjeta de Garaje con avatar, badges (línea, giro, tipo), piezas y Win Rate
+        ├── beyblade_card.dart              # Tarjeta de Garaje con avatar interactivo (zoom), badges (línea, giro, tipo) y Win Rate
+        ├── beyblade_image_dialog.dart      # Diálogo reutilizable de vista ampliada con InteractiveViewer y nombre del Beyblade
         ├── type_icon.dart                  # Widget centralizado para iconos oficiales PNG (attack, defense, stamina, balance)
-        └── auto_scroll_marquee_text.dart   # Texto con desplazamiento horizontal automático continuo para nombres largos/empates
+        └── auto_scroll_marquee_text.dart   # Desplazamiento horizontal automático continuo para texto y widgets compuestos
 ```
-
----
-
-## Guía de Uso (Manual Rápido)
-
-### 1. Estadio (Pestaña inicial)
-1. En la barra superior puedes alternar entre **2 Jugadores (`2J`)** y **3 Jugadores (`3J`)**, intercambiar/rotar posiciones con el botón de flechas y elegir la meta de puntos (`3P`, `4P`, `5P`, `7P`).
-2. Toca la tarjeta de cada Blader para abrir el selector visual de **Bestias Bit** y elegir su Beyblade.
-3. Durante la partida, pulsa los botones grandes de cada panel para sumar puntos: **`+1 Spin`**, **`+2 Over`**, **`+2 Burst`** o **`+3 Xtreme`**.
-4. Si cometes un error, usa **Deshacer**; para empezar de cero, usa **Reiniciar**. Al llegar a la meta se abrirá el diálogo de victoria para pulsar **Guardar Batalla** y actualizar automáticamente el Ranking y las estadísticas.
-
-### 2. Garaje
-1. Pulsa **`+ Nuevo Bey`** para abrir el formulario de registro.
-2. Opcionalmente elige una fotografía desde **Galería** o **Cámara**, selecciona su color principal, línea (`BX`, `UX`, `CX`) y sentido de giro (`Derecha` / `Izquierda`).
-3. Completa las secciones **1. Lámina (Blade)**, **2. Trinquete (Ratchet)** (al escribir dígitos como `755` se formatea automáticamente a `7-55` y actualiza la altura a `55`) y **3. Piñón / Punta (Bit)**. Ajusta cada estadística con el slider, los botones `-`/`+` o escribiendo el valor directamente.
-4. Verifica el nombre oficial generado automáticamente en la parte inferior (ej. `DRANSWORD 7-55T`) y pulsa **Registrar en Garaje**.
-5. Toca cualquier tarjeta para abrir el **Perfil del Beyblade** en modo lectura; desde ahí puedes consultar su desglose de finishes, su historial propio o pulsar el ícono de lápiz para editarlo.
-
-### 3. Comparar
-1. Al tocar la pestaña **Comparar**, inicia automáticamente en modo **Estadio**, mostrando frente a frente los dos Beyblades actualmente seleccionados en el Estadio.
-2. Si deseas comparar otros Beyblades sin afectar el Estadio, selecciona cualquiera en los desplegables o cambia manualmente al modo **Libre**. Puedes volver al modo **Estadio** en cualquier momento para resincronizar.
-3. Toca la tarjeta **Enfrentamiento Directo (Head-to-Head)** para abrir el historial detallado de todos los combates disputados entre esos dos Beyblades.
-
-### 4. Ranking (Pestaña con ícono de Corona)
-1. Explora el **Podio Olímpico Top 3** filtrando por **Mejor Win Rate**, **Más Ataque**, **Más Defensa** o **Más Resistencia**. Toca cualquiera de las 3 tarjetas del podio para abrir el perfil de ese Beyblade.
-2. Consulta la cuadrícula **Líderes por Tipo de Finish** (`Top Spin`, `Top Over`, `Top Burst`, `Top Xtreme`) y toca cualquier tarjeta para abrir su ventana modal **Top 10**.
-3. Revisa el **Historial de Batallas por Día** (solo el día actual inicia abierto; los días anteriores se despliegan al tocarlos). Al eliminar una batalla con el ícono de papelera, las victorias, derrotas y finishes se recalculan automáticamente.
-
-### 5. Exportar e Importar Respaldos (`.json`)
-1. Ve a la pestaña **Garaje** y toca el ícono de respaldo (nube/backup) en la esquina superior derecha del `AppBar`.
-2. **Exportar respaldo (`.json`)**: genera `beyblade_stats_backup_YYYYMMDD.json` con todos tus Beyblades, historial de batallas, finishes e imágenes personalizadas en Base64, y abre el menú nativo para guardarlo en Drive o enviarlo por WhatsApp/correo.
-3. **Importar respaldo (`.json`)**: selecciona tu archivo `.json` guardado, revisa en el diálogo de confirmación cuántos Beyblades, fotos y batallas contiene, y pulsa **Restaurar** para reconstruir toda la colección e imágenes en una transacción segura.
 
 ---
 
@@ -141,7 +119,7 @@ lib/
 ### Pasos de instalación
 1. Clona el repositorio en tu equipo:
    ```bash
-   git clone <URL_DEL_REPOSITORIO> beyblade_stats
+   git clone https://github.com/TheLordEBC/beyblade_stats.git beyblade_stats
    cd beyblade_stats
    ```
 2. Descarga todas las dependencias definidas en `pubspec.yaml`:
