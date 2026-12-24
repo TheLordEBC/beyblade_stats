@@ -1289,7 +1289,6 @@ class StadiumScreen extends ConsumerWidget {
                                   beyblade: bey1,
                                   accentColor: bey1Accent,
                                   isCompact: isCompactHeight,
-                                  finishLeaders: finishLeaders,
                                   onTap: () => _openBitBeastPickerModal(
                                     context: context,
                                     playerNumber: 1,
@@ -1340,7 +1339,6 @@ class StadiumScreen extends ConsumerWidget {
                                   beyblade: bey2,
                                   accentColor: bey2Accent,
                                   isCompact: isCompactHeight,
-                                  finishLeaders: finishLeaders,
                                   onTap: () => _openBitBeastPickerModal(
                                     context: context,
                                     playerNumber: 2,
@@ -1371,6 +1369,7 @@ class StadiumScreen extends ConsumerWidget {
                                   score: battleState.score1,
                                   targetPoints: battleState.targetPoints,
                                   panelAccent: bey1Accent,
+                                  finishLeaders: finishLeaders,
                                   onScoreFinish: (finishType) {
                                     HapticFeedback.mediumImpact();
                                     ref
@@ -1387,6 +1386,7 @@ class StadiumScreen extends ConsumerWidget {
                                   score: battleState.score2,
                                   targetPoints: battleState.targetPoints,
                                   panelAccent: bey2Accent,
+                                  finishLeaders: finishLeaders,
                                   onScoreFinish: (finishType) {
                                     HapticFeedback.mediumImpact();
                                     ref
@@ -2970,7 +2970,6 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
   final Beyblade beyblade;
   final Color accentColor;
   final bool isCompact;
-  final TopFinishLeadersSummary finishLeaders;
   final VoidCallback onTap;
 
   const _BitBeastAvatarSelectorCard({
@@ -2978,96 +2977,8 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
     required this.beyblade,
     required this.accentColor,
     required this.isCompact,
-    required this.finishLeaders,
     required this.onTap,
   });
-
-  List<Widget> _buildChampionMedals() {
-    final beyId = beyblade.id;
-    if (beyId == null) return const <Widget>[];
-
-    final medals = <Widget>[];
-    if (finishLeaders.topSpin.isLeader(beyId)) {
-      medals.add(
-        const _FinishChampionMedal(
-          icon: Icons.cyclone_rounded,
-          color: AppTheme.emeraldGreen,
-          tooltip: 'Campeón Spin Finish',
-        ),
-      );
-    }
-    if (finishLeaders.topOver.isLeader(beyId)) {
-      medals.add(
-        const _FinishChampionMedal(
-          icon: Icons.logout_rounded,
-          color: Color(0xFF06B6D4),
-          tooltip: 'Campeón Over Finish',
-        ),
-      );
-    }
-    if (finishLeaders.topBurst.isLeader(beyId)) {
-      medals.add(
-        const _FinishChampionMedal(
-          icon: Icons.flare_rounded,
-          color: AppTheme.goldAccent,
-          tooltip: 'Campeón Burst Finish',
-        ),
-      );
-    }
-    if (finishLeaders.topXtreme.isLeader(beyId)) {
-      medals.add(
-        const _FinishChampionMedal(
-          icon: Icons.bolt_rounded,
-          color: AppTheme.neonOrange,
-          tooltip: 'Campeón Xtreme Finish',
-        ),
-      );
-    }
-    return medals;
-  }
-
-  Widget _buildChampionMedalsSlot(List<Widget> medals) {
-    if (medals.length <= 2) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          medals.first,
-          if (medals.length == 2) ...<Widget>[
-            const SizedBox(height: 3),
-            medals[1],
-          ],
-        ],
-      );
-    }
-
-    // 3 o 4 logros simultáneos: cuadrícula compacta 2x2
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            medals[0],
-            const SizedBox(width: 3),
-            medals[1],
-          ],
-        ),
-        const SizedBox(height: 3),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            medals[2],
-            if (medals.length > 3) ...<Widget>[
-              const SizedBox(width: 3),
-              medals[3],
-            ],
-          ],
-        ),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -3076,7 +2987,6 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
         beyblade.imagePath!.trim().isNotEmpty &&
         File(beyblade.imagePath!).existsSync();
     final avatarSize = isCompact ? 42.0 : 50.0;
-    final championMedals = _buildChampionMedals();
 
     return Material(
       color: AppTheme.surface,
@@ -3188,10 +3098,6 @@ class _BitBeastAvatarSelectorCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (championMedals.isNotEmpty) ...<Widget>[
-                const SizedBox(width: 6),
-                _buildChampionMedalsSlot(championMedals),
-              ],
             ],
           ),
         ),
@@ -3547,6 +3453,7 @@ class _CombatantScorePanel extends StatelessWidget {
   final int score;
   final int targetPoints;
   final Color panelAccent;
+  final TopFinishLeadersSummary finishLeaders;
   final ValueChanged<FinishType> onScoreFinish;
 
   const _CombatantScorePanel({
@@ -3555,8 +3462,53 @@ class _CombatantScorePanel extends StatelessWidget {
     required this.score,
     required this.targetPoints,
     required this.panelAccent,
+    required this.finishLeaders,
     required this.onScoreFinish,
   });
+
+  List<Widget> _buildChampionMedals() {
+    final beyId = beyblade.id;
+    if (beyId == null) return const <Widget>[];
+
+    final medals = <Widget>[];
+    if (finishLeaders.topSpin.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.cyclone_rounded,
+          color: AppTheme.emeraldGreen,
+          tooltip: 'Campeón Spin Finish',
+        ),
+      );
+    }
+    if (finishLeaders.topOver.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.logout_rounded,
+          color: Color(0xFF06B6D4),
+          tooltip: 'Campeón Over Finish',
+        ),
+      );
+    }
+    if (finishLeaders.topBurst.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.flare_rounded,
+          color: AppTheme.goldAccent,
+          tooltip: 'Campeón Burst Finish',
+        ),
+      );
+    }
+    if (finishLeaders.topXtreme.isLeader(beyId)) {
+      medals.add(
+        const _FinishChampionMedal(
+          icon: Icons.bolt_rounded,
+          color: AppTheme.neonOrange,
+          tooltip: 'Campeón Xtreme Finish',
+        ),
+      );
+    }
+    return medals;
+  }
 
   String _formatBladeName() {
     final blade = beyblade.blade.trim();
@@ -3699,6 +3651,15 @@ class _CombatantScorePanel extends StatelessWidget {
                   valueColor: AlwaysStoppedAnimation<Color>(panelAccent),
                 ),
               ),
+              if (_buildChampionMedals().isNotEmpty) ...<Widget>[
+                SizedBox(height: isTight ? 5 : 7),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.center,
+                  children: _buildChampionMedals(),
+                ),
+              ],
               Expanded(
                 child: Center(
                   child: FittedBox(
